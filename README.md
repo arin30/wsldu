@@ -44,7 +44,8 @@ I did that by hand a few times, then wrote **wsldu** so that nobody has to again
 | **Virtual disks** | Every WSL and Docker Desktop `.vhdx`, its size on Windows, space used inside Linux, and **how much compaction will give back**. Compact in one click, interactively or silently. |
 | **AI plan** | An AI agent proposes what to delete, **you approve item by item**. |
 
-Everything runs locally. English and French, auto-detected.
+Everything runs locally. English and French built in, auto-detected,
+and [any language can be added](#translations) with a single JSON file.
 
 <table><tr>
 <td><img src="docs/img/en-explorer.png" alt="Explorer"></td>
@@ -259,11 +260,36 @@ Issues and pull requests are welcome. wsldu has no dependencies and must stay th
 
 ```sh
 python3 -m unittest discover -s tests   # tests
-python3 tools/i18n_check.py             # every UI string has a French translation
+python3 tools/i18n_check.py             # state of every language in wsldu/locales/
 python3 tools/build_pyz.py              # build dist/wsldu.pyz
 ```
 
-New language: copy `wsldu/lang_fr.py`, translate the values, and register it in `wsldu/i18n.py`.
+## Translations
+
+Every text of wsldu (terminal UI, web UI, CLI and the PowerShell compaction script) comes from
+`wsldu/locales/<code>.json`. Keys are the English texts, values are their translation:
+
+```json
+{
+  "_meta": { "name": "Deutsch", "english_name": "German", "authors": ["Your Name"] },
+  "Delete": "Löschen",
+  "{n} biggest files": "Die {n} größten Dateien"
+}
+```
+
+- **Use your language right away**, without waiting for a release: put the file in
+  `~/.config/wsldu/locales/<code>.json`. It also overrides single entries of a shipped language.
+- **Share it with everyone**: generate a template, translate it, open a pull request.
+
+  ```sh
+  python3 tools/i18n_check.py --new de Deutsch German   # wsldu/locales/de.json, every string to translate
+  python3 tools/i18n_check.py de                         # what is missing or broken
+  ```
+
+- **Rules**: keep the `{placeholders}` exactly as in the key. An empty value means "not translated
+  yet" and shows the English text. `"B KB MB GB TB"` holds the size units (French: `o Ko Mo Go To`).
+- **Language codes**: `de`, `pt-BR`, `zh-Hans`... wsldu matches `pt_BR.UTF-8` to `pt-BR`, then
+  `pt`. Pick one with `--lang`, list them with `--list-langs`; the web UI has a selector.
 
 To release, bump `__version__` in `wsldu/__init__.py` and add a `CHANGELOG.md` section. CI tags
 and publishes the release when the change lands on `main`.

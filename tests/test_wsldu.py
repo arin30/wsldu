@@ -67,18 +67,53 @@ class Helpers(unittest.TestCase):
 
     def test_lang_detect(self):
         self.assertEqual(i18n.detect("fr_CA.UTF-8"), "fr")
-        self.assertEqual(i18n.detect("de"), "en")
+        self.assertEqual(i18n.detect("xx"), "en")
         self.assertEqual(i18n._("Delete"), "Delete")
         i18n.set_lang("fr")
         self.assertEqual(i18n._("Deleted: {path}", path="/x"), "Supprimé : /x")
+        self.assertEqual(core.human(3 << 30), "3.0 Go")
+        self.assertIn("fr", i18n.available())
+        self.assertEqual(i18n.available()["fr"], "Français")
 
     def test_translations_complete(self):
         sys.path.insert(0, os.path.join(ROOT, "tools"))
         import i18n_check
-        from wsldu.lang_fr import FR
-        self.assertEqual(sorted(i18n_check.all_strings() - set(FR)), [])
-        for en, fr in FR.items():                         # placeholders must survive translation
-            self.assertEqual(sorted(_fields(en)), sorted(_fields(fr)), en)
+        missing, _unused, broken = i18n_check.check("fr")
+        self.assertEqual(missing, [])
+        self.assertEqual(broken, [])
+        for code in i18n_check.codes():                   # community languages: placeholders must survive
+            self.assertEqual(i18n_check.check(code)[2], [], code)
+
+    def test_user_locale_dir(self):
+        """Anyone can add a language in ~/.config/wsldu/locales without touching wsldu."""
+        tmp = tempfile.mkdtemp()
+        old = os.environ.get("XDG_CONFIG_HOME")
+        try:
+            os.environ["XDG_CONFIG_HOME"] = tmp
+            os.makedirs(os.path.join(tmp, "wsldu", "locales"))
+            with open(os.path.join(tmp, "wsldu", "locales", "de.json"), "w", encoding="utf-8") as f:
+                json.dump({"_meta": {"name": "Deutsch"}, "Delete": "Löschen", "Cancel": ""}, f)
+            i18n._cache.clear()
+            self.assertEqual(i18n.available()["de"], "Deutsch")
+            self.assertEqual(i18n.detect("de_DE.UTF-8"), "de")
+            self.assertEqual(i18n._("Delete"), "Löschen")
+            self.assertEqual(i18n._("Cancel"), "Cancel")          # empty = not translated yet
+        finally:
+            if old is None:
+                os.environ.pop("XDG_CONFIG_HOME", None)
+            else:
+                os.environ["XDG_CONFIG_HOME"] = old
+            i18n._cache.clear()
+            i18n.set_lang("en")
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_powershell_messages_translated(self):
+        i18n.set_lang("fr")
+        script = core._fill(core.COMPACT_PS1)
+        self.assertIn("'Cancelled.' = 'Annulé.'", script)
+        self.assertNotIn("%%MESSAGES%%", script)
+        i18n.set_lang("en")
+        self.assertNotIn("'Cancelled.' =", core._fill(core.COMPACT_PS1))
 
     def test_cleanup_items_have_ids(self):
         d = core.Docker()
@@ -246,6 +281,9 @@ class ZipappTest(unittest.TestCase):
             import zipfile
             self.assertIn("wsldu/static/index.html", zipfile.ZipFile(pyz).namelist())
             self.assertIn("wsldu/skill/SKILL.md", zipfile.ZipFile(pyz).namelist())
+            r = subprocess.run([sys.executable, pyz, "--list-langs"], capture_output=True, text=True,
+                               env=dict(os.environ, XDG_CONFIG_HOME=out))
+            self.assertIn("Français", r.stdout)                # locales are found inside the zip
         finally:
             shutil.rmtree(out, ignore_errors=True)
 

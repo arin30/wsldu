@@ -10,7 +10,7 @@ readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Koffi Joel" }]
-requires-python = ">=3.8"
+requires-python = ">=3.9"
 dependencies = []
 keywords = ["wsl", "wsl2", "vhdx", "disk-usage", "docker", "cleanup", "windows"]
 classifiers = [
@@ -38,7 +38,7 @@ packages = ["wsldu"]
 version = { attr = "wsldu.__version__" }
 
 [tool.setuptools.package-data]
-wsldu = ["static/*", "skill/*"]
+wsldu = ["static/*", "skill/*", "locales/*.json"]
 
 [tool.ruff]
 line-length = 150

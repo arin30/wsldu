@@ -49,8 +49,9 @@ faire.
 | **Disques virtuels** | Chaque `.vhdx` WSL et Docker Desktop, avec sa taille sous Windows, l'espace utilisé dans Linux, et **ce que le compactage va rendre**. Compactage en un clic, interactif ou silencieux. |
 | **Plan IA** | Un agent IA propose quoi supprimer, et **tu valides élément par élément**. |
 
-Tout tourne en local. Interface en français et en anglais, détectée automatiquement (y compris
-depuis la langue de Windows).
+Tout tourne en local. Français et anglais inclus, détectés automatiquement (y compris depuis la
+langue de Windows), et [n'importe quelle langue peut s'ajouter](#traductions) avec un simple
+fichier JSON.
 
 <table><tr>
 <td><img src="docs/img/fr-explorer.png" alt="Explorateur"></td>
@@ -287,12 +288,41 @@ Les issues et pull requests sont bienvenues. wsldu n'a aucune dépendance et doi
 
 ```sh
 python3 -m unittest discover -s tests   # tests
-python3 tools/i18n_check.py             # chaque texte de l'interface a sa traduction française
+python3 tools/i18n_check.py             # état de chaque langue de wsldu/locales/
 python3 tools/build_pyz.py              # construit dist/wsldu.pyz
 ```
 
-Pour ajouter une langue : copie `wsldu/lang_fr.py`, traduis les valeurs, puis déclare la langue
-dans `wsldu/i18n.py`.
+## Traductions
+
+Tous les textes de wsldu viennent de `wsldu/locales/<code>.json` : l'interface terminal, l'interface
+web, la CLI et le script PowerShell de compactage. Les clés sont les textes anglais, les valeurs leur
+traduction :
+
+```json
+{
+  "_meta": { "name": "Deutsch", "english_name": "German", "authors": ["Ton nom"] },
+  "Delete": "Löschen",
+  "{n} biggest files": "Die {n} größten Dateien"
+}
+```
+
+- **Utiliser ta langue tout de suite**, sans attendre une version : place le fichier dans
+  `~/.config/wsldu/locales/<code>.json`. Il permet aussi de corriger quelques entrées d'une langue
+  existante.
+- **La partager avec tout le monde** : génère un modèle, traduis-le, puis ouvre une pull request.
+
+  ```sh
+  python3 tools/i18n_check.py --new de Deutsch German   # wsldu/locales/de.json, tous les textes à traduire
+  python3 tools/i18n_check.py de                         # ce qui manque ou est cassé
+  ```
+
+- **Règles** :
+  - garde les `{placeholders}` exactement comme dans la clé ;
+  - une valeur vide signifie « pas encore traduit » : le texte anglais s'affiche à la place ;
+  - `"B KB MB GB TB"` contient les unités de taille (en français : `o Ko Mo Go To`).
+- **Codes de langue** : `de`, `pt-BR`, `zh-Hans`… wsldu associe `pt_BR.UTF-8` à `pt-BR`, puis à
+  `pt`. Pour choisir une langue : `--lang` ; pour les lister : `--list-langs`. L'interface web a
+  aussi un sélecteur de langue.
 
 Pour publier une version : incrémente `__version__` dans `wsldu/__init__.py` et ajoute une section
 au `CHANGELOG.md`. Une fois la modification arrivée sur `main`, la CI crée le tag et publie la

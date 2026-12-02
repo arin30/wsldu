@@ -189,10 +189,7 @@ dialog .df { display: flex; justify-content: flex-end; gap: 8px; padding: 8px 20
   <span class="chip" id="distro"></span>
   <span class="status" id="status"></span>
   <div class="spacer"></div>
-  <select id="lang" class="btn" aria-label="Language">
-    <option value="en">English</option>
-    <option value="fr">Français</option>
-  </select>
+  <select id="lang" class="btn" aria-label="Language"></select>
   <button class="btn" id="quit"></button>
 </header>
 <main>
@@ -215,14 +212,14 @@ const t = (s, kw) => {
 };
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const UNITS = B.lang === "fr" ? ["o", "Ko", "Mo", "Go", "To"] : ["B", "KB", "MB", "GB", "TB"];
+const UNITS = (() => { const u = t("B KB MB GB TB").split(/\s+/); return u.length === 5 ? u : ["B", "KB", "MB", "GB", "TB"]; })();
 function human(n) {
   if (n === null || n === undefined) return "—";
   let i = 0; n = Number(n);
   while (Math.abs(n) >= 1024 && i < UNITS.length - 1) { n /= 1024; i++; }
   return i === 0 ? `${n.toFixed(0)} ${UNITS[0]}` : `${n.toFixed(1)} ${UNITS[i]}`;
 }
-const fmtInt = (n) => Number(n || 0).toLocaleString(B.lang === "fr" ? "fr-FR" : "en-US");
+const fmtInt = (n) => { try { return Number(n || 0).toLocaleString(B.lang); } catch (e) { return String(n || 0); } };
 const TRASH = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4M6.8 6.5v4.5M9.2 6.5v4.5"/></svg>';
 
 async function api(path, body) {
@@ -647,6 +644,8 @@ async function load() {
 
 // ---------------------------------------------------------------- boot
 document.documentElement.lang = B.lang;
+$("#lang").innerHTML = Object.entries(B.langs || { en: "English" })
+  .map(([code, name]) => `<option value="${esc(code)}">${esc(name)}</option>`).join("");
 $("#lang").value = B.lang;
 $("#lang").onchange = async (e) => { await api("/api/lang", { lang: e.target.value }); location.reload(); };
 $("#quit").textContent = t("Quit");

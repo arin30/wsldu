@@ -11,88 +11,106 @@
 <link rel="alternate" hreflang="en" href="https://koffijoel.github.io/wsldu/">
 <link rel="alternate" hreflang="fr" href="https://koffijoel.github.io/wsldu/fr/">
 <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
-<meta name="theme-color" content="#f7f8f9" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0e1013" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b0b0d" media="(prefers-color-scheme: dark)">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="wrap top-in">
-  <a class="brand" href="#"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="2" width="28" height="28" rx="8" fill="var(--accent)"/><path d="M9 21V11M14 21v-6M19 21v-3M24 21v-8" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg><span>wsldu</span></a>
+  <a class="brand" href="#"><svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5" fill="currentColor"/><path d="M7 16V9M10.5 16v-4M14 16v-2" stroke="var(--bg)" stroke-width="2" stroke-linecap="round"/><rect x="16.25" y="7.5" width="2.5" height="8.5" rx="1" fill="var(--air)"/></svg><span>wsldu</span></a>
   <nav class="nav" id="nav" aria-label="Main"><a href="#why">Why</a><a href="#features">Features</a><a href="#compaction">Compaction</a><a href="#ai">AI mode</a><a href="#install">Install</a><a class="nav-lang" href="fr/">Français</a></nav>
   <div class="top-act"><a class="lang" href="fr/">Français</a>
-    <a class="btn small" href="https://github.com/koffijoel/wsldu">GitHub</a>
+    <a class="btn ghost small" href="https://github.com/koffijoel/wsldu">GitHub</a>
     <button class="menu-btn" type="button" aria-expanded="false" aria-controls="nav" aria-label="Menu">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></div>
 </div></header>
 <main id="main">
-<section class="hero"><div class="wrap hero-in">
-  <div class="hero-text">
-    <p class="kicker">Free and open source · v1.2.0 · WSL 2</p>
-    <h1>You deleted 40 GB in WSL<br><span class="hl">Windows got 0 back</span></h1>
-    <p class="lead">WSL keeps Linux in a virtual disk that grows but never shrinks. wsldu finds what fills it, cleans it safely, and compacts the disk so the space really returns to Windows.</p>
-    <div class="cta"><a class="btn" href="#install">Install</a><a class="btn ghost" href="https://github.com/koffijoel/wsldu">View on GitHub</a></div>
-    <div class="oneliner"><code>curl -fsSL https://raw.githubusercontent.com/koffijoel/wsldu/main/install.sh | sh</code><button class="copy" type="button" data-copy="curl -fsSL https://raw.githubusercontent.com/koffijoel/wsldu/main/install.sh | sh">Copy</button></div>
+
+<section class="hero"><div class="wrap">
+  <p class="kicker"><svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5" fill="currentColor"/><path d="M7 16V9M10.5 16v-4M14 16v-2" stroke="var(--bg)" stroke-width="2" stroke-linecap="round"/><rect x="16.25" y="7.5" width="2.5" height="8.5" rx="1" fill="var(--air)"/></svg>v1.3.0 · free and open source · for WSL 2</p>
+  <h1>You deleted 40 GB in WSL<br>Windows got 0 back<span class="stop" aria-hidden="true"></span></h1>
+  <p class="lead">WSL keeps Linux in a virtual disk that grows but never shrinks. wsldu finds what fills it, cleans it safely, and compacts the disk so the space really returns to Windows.</p>
+  <div class="cta"><a class="btn" href="#install">Install <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+    <a class="btn ghost" href="https://github.com/koffijoel/wsldu">View on GitHub</a></div>
+  <div class="oneliner"><code>curl -fsSL https://raw.githubusercontent.com/koffijoel/wsldu/main/install.sh | sh</code><button class="copy" type="button" data-copy="curl -fsSL https://raw.githubusercontent.com/koffijoel/wsldu/main/install.sh | sh">Copy</button></div>
+  <div class="window">
+    <div class="win-bar"><i></i><i></i><i></i><span>localhost:8765 · wsldu --web</span></div>
+    <img src="img/en-disks.png" alt="wsldu web UI, virtual disks tab" width="1280" height="860">
+  </div>
+</div></section>
+
+<section id="why" class="sec"><div class="wrap split">
+  <div>
+    <p class="k">The problem</p>
+    <h2>Deleting files frees Linux, not Windows</h2>
+    <p class="p">Every WSL distribution lives in an ext4.vhdx file on C:. It grows when Linux needs room and never gives it back. Freed blocks stay inside the file as air, and Windows keeps paying for them.</p>
+    <ol class="dots"><li>fstrim marks the freed blocks</li><li>WSL is stopped, the disk is released</li><li>Optimize-VHD or diskpart rewrites the file without the air</li></ol>
+    <p class="p small">wsldu does all three in one command, with Docker Desktop&#x27;s disks too.</p>
   </div>
   <figure class="vhdx" data-state="before">
     <div class="vhdx-head">
-      <p class="vhdx-title">ext4.vhdx on C:</p>
+      <span>ext4.vhdx on C:</span>
       <div class="seg" role="group" aria-label="ext4.vhdx on C:">
         <button type="button" aria-pressed="true" data-state="before">Today</button>
         <button type="button" aria-pressed="false" data-state="after">After wsldu --compact</button>
       </div>
     </div>
-    <p class="vhdx-size"><span class="sz s0">128 GB</span><span class="sz s1">51 GB</span></p>
+    <p class="vhdx-size"><span class="s0">128 GB</span><span class="s1">51 GB</span></p>
     <div class="blocks" aria-hidden="true"><i class="b a0 u1" style="--i:0"></i><i class="b a0 u1" style="--i:1"></i><i class="b a0 u1" style="--i:2"></i><i class="b u0 u1" style="--i:3"></i><i class="b u0 u1" style="--i:4"></i><i class="b a0 u1" style="--i:5"></i><i class="b a0 u1" style="--i:6"></i><i class="b u0 u1" style="--i:7"></i><i class="b u0 u1" style="--i:8"></i><i class="b a0 u1" style="--i:9"></i><i class="b a0 u1" style="--i:10"></i><i class="b a0 u1" style="--i:11"></i><i class="b u0 u1" style="--i:12"></i><i class="b u0 u1" style="--i:13"></i><i class="b a0 u1" style="--i:14"></i><i class="b a0 u1" style="--i:15"></i><i class="b u0 u1" style="--i:16"></i><i class="b u0 u1" style="--i:17"></i><i class="b a0 u1" style="--i:18"></i><i class="b a0 u1" style="--i:19"></i><i class="b a0 u1" style="--i:20"></i><i class="b u0 u1" style="--i:21"></i><i class="b a0 u1" style="--i:22"></i><i class="b a0 u1" style="--i:23"></i><i class="b a0 u1" style="--i:24"></i><i class="b u0 u1" style="--i:25"></i><i class="b u0 u1" style="--i:26"></i><i class="b a0 u1" style="--i:27"></i><i class="b a0 u1" style="--i:28"></i><i class="b a0 u1" style="--i:29"></i><i class="b u0 u1" style="--i:30"></i><i class="b a0 u1" style="--i:31"></i><i class="b a0 u1" style="--i:32"></i><i class="b a0 u1" style="--i:33"></i><i class="b u0 u1" style="--i:34"></i><i class="b u0 u1" style="--i:35"></i><i class="b a0 u1" style="--i:36"></i><i class="b a0 u1" style="--i:37"></i><i class="b u0 u1" style="--i:38"></i><i class="b u0 u1" style="--i:39"></i><i class="b a0 u1" style="--i:40"></i><i class="b a0 u1" style="--i:41"></i><i class="b a0 u1" style="--i:42"></i><i class="b u0 u1" style="--i:43"></i><i class="b a0 u1" style="--i:44"></i><i class="b a0 u1" style="--i:45"></i><i class="b a0 u1" style="--i:46"></i><i class="b u0 u1" style="--i:47"></i><i class="b u0 u1" style="--i:48"></i><i class="b a0 u1" style="--i:49"></i><i class="b a0 u1" style="--i:50"></i><i class="b a0 g1" style="--i:51"></i><i class="b u0 g1" style="--i:52"></i><i class="b a0 g1" style="--i:53"></i><i class="b a0 g1" style="--i:54"></i><i class="b a0 g1" style="--i:55"></i><i class="b u0 g1" style="--i:56"></i><i class="b u0 g1" style="--i:57"></i><i class="b a0 g1" style="--i:58"></i><i class="b a0 g1" style="--i:59"></i><i class="b u0 g1" style="--i:60"></i><i class="b u0 g1" style="--i:61"></i><i class="b a0 g1" style="--i:62"></i><i class="b a0 g1" style="--i:63"></i><i class="b a0 g1" style="--i:64"></i><i class="b u0 g1" style="--i:65"></i><i class="b u0 g1" style="--i:66"></i><i class="b a0 g1" style="--i:67"></i><i class="b a0 g1" style="--i:68"></i><i class="b u0 g1" style="--i:69"></i><i class="b u0 g1" style="--i:70"></i><i class="b a0 g1" style="--i:71"></i><i class="b a0 g1" style="--i:72"></i><i class="b a0 g1" style="--i:73"></i><i class="b u0 g1" style="--i:74"></i><i class="b a0 g1" style="--i:75"></i><i class="b a0 g1" style="--i:76"></i><i class="b a0 g1" style="--i:77"></i><i class="b u0 g1" style="--i:78"></i><i class="b u0 g1" style="--i:79"></i><i class="b a0 g1" style="--i:80"></i><i class="b a0 g1" style="--i:81"></i><i class="b a0 g1" style="--i:82"></i><i class="b u0 g1" style="--i:83"></i><i class="b a0 g1" style="--i:84"></i><i class="b a0 g1" style="--i:85"></i><i class="b a0 g1" style="--i:86"></i><i class="b u0 g1" style="--i:87"></i><i class="b u0 g1" style="--i:88"></i><i class="b a0 g1" style="--i:89"></i><i class="b a0 g1" style="--i:90"></i><i class="b u0 g1" style="--i:91"></i><i class="b u0 g1" style="--i:92"></i><i class="b a0 g1" style="--i:93"></i><i class="b a0 g1" style="--i:94"></i><i class="b a0 g1" style="--i:95"></i><i class="b u0 g1" style="--i:96"></i><i class="b a0 g1" style="--i:97"></i><i class="b a0 g1" style="--i:98"></i><i class="b a0 g1" style="--i:99"></i><i class="b u0 g1" style="--i:100"></i><i class="b u0 g1" style="--i:101"></i><i class="b a0 g1" style="--i:102"></i><i class="b a0 g1" style="--i:103"></i><i class="b a0 g1" style="--i:104"></i><i class="b u0 g1" style="--i:105"></i><i class="b a0 g1" style="--i:106"></i><i class="b a0 g1" style="--i:107"></i><i class="b a0 g1" style="--i:108"></i><i class="b u0 g1" style="--i:109"></i><i class="b u0 g1" style="--i:110"></i><i class="b a0 g1" style="--i:111"></i><i class="b a0 g1" style="--i:112"></i><i class="b u0 g1" style="--i:113"></i><i class="b u0 g1" style="--i:114"></i><i class="b a0 g1" style="--i:115"></i><i class="b a0 g1" style="--i:116"></i><i class="b a0 g1" style="--i:117"></i><i class="b u0 g1" style="--i:118"></i><i class="b u0 g1" style="--i:119"></i><i class="b a0 g1" style="--i:120"></i><i class="b a0 g1" style="--i:121"></i><i class="b u0 g1" style="--i:122"></i><i class="b u0 g1" style="--i:123"></i><i class="b a0 g1" style="--i:124"></i><i class="b a0 g1" style="--i:125"></i><i class="b a0 g1" style="--i:126"></i><i class="b u0 g1" style="--i:127"></i></div>
     <ul class="legend">
-      <li><i class="b u0"></i>Used by Linux <b>49 GB</b></li>
-      <li class="l0"><i class="b a0"></i>Empty, still taking space on C: <b>79 GB</b></li>
-      <li class="l1"><i class="b g1"></i>Back on C: <b class="ok">77 GB</b></li>
+      <li><i class="b u0"></i>Data<b>49 GB</b></li>
+      <li class="l0"><i class="b a0"></i>Air, still on C:<b>79 GB</b></li>
+      <li class="l1"><i class="b g1"></i>Back on C:<b>77 GB</b></li>
     </ul>
-    <figcaption><span class="c0">1 block = 1 GB · the file weighs 128 GB for 49 GB of data</span><span class="c1">The file now weighs 51 GB · 77 GB are free again on C:</span></figcaption>
   </figure>
-</div>
-<div class="wrap shot-hero"><img src="img/en-disks.png" alt="wsldu web UI" width="1280" height="860"></div>
-</section>
-
-<section id="why" class="band"><div class="wrap">
-  <h2>Why your C: drive stays full</h2><div class="steps"><div class="step"><span class="num">1</span><h3>Linux uses 49 GB</h3><p>You cleaned up node_modules, Docker images and caches. Inside WSL, df looks great.</p></div><div class="step"><span class="num">2</span><h3>The .vhdx still weighs 128 GB</h3><p>The ext4.vhdx file on Windows never shrinks on its own. The freed blocks stay inside it, as air.</p></div><div class="step"><span class="num">3</span><h3>Compaction removes the air</h3><p>fstrim, wsl --shutdown, then Optimize-VHD or diskpart as administrator. wsldu does all of it in one command.</p></div></div>
 </div></section>
 
-<section id="features" class="band alt"><div class="wrap">
-  <h2>Find it, clean it, give it back</h2>
-  <div class="feat">
-    <ul class="feat-list"><li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h12M3 18h7"/></svg><div><h3>Explorer</h3><p>Size tree of any folder. Stays on the Linux disk, counts hard links once.</p></div></li><li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5M21 12a9 9 0 0 1-15.5 6.2L3 16M3 21v-5h5"/></svg><div><h3>Regenerable folders</h3><p>node_modules, .venv, target, __pycache__… with their age, verified before being flagged.</p></div></li><li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h4v-4H3zM8 13h4v-4H8zM13 13h4v-4h-4zM8 8h4V4H8z"/><path d="M2 15c2.5 5 15 5.5 20-1"/></svg><div><h3>Docker by project</h3><p>Images, containers and volumes mapped to the project folder they belong to.</p></div></li><li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13"/></svg><div><h3>About 30 cleanups</h3><p>apt, journald, pip, npm, pnpm, uv, cargo, go, gradle, Playwright, VS Code Server…</p></div></li><li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><path d="m5 6.5 1.5 1.5L9 5.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><path d="M14 17h7M3 17h7"/></svg><div><h3>Multi-select</h3><p>Tick files, folders and Docker objects across folders, delete them in one batch.</p></div></li><li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h2M7 13h2M12 9h5M12 13h5M7 17h10"/></svg><div><h3>Virtual disks</h3><p>Every WSL and Docker Desktop .vhdx, and how much compaction will give back.</p></div></li></ul>
-    <div class="viewer"><div class="tabs" role="tablist"><button type="button" role="tab" aria-selected="true" data-shot="explorer">Explorer</button><button type="button" role="tab" aria-selected="false" data-shot="clean">Cleanup</button><button type="button" role="tab" aria-selected="false" data-shot="regen">Regenerable</button><button type="button" role="tab" aria-selected="false" data-shot="disks">Virtual disks</button></div><div class="frame"><img src="img/en-explorer.png" alt="Explorer" width="1280" height="860" loading="lazy" data-shot="explorer"><img src="img/en-clean.png" alt="Cleanup" width="1280" height="860" loading="lazy" data-shot="clean" hidden><img src="img/en-regen.png" alt="Regenerable" width="1280" height="860" loading="lazy" data-shot="regen" hidden><img src="img/en-disks.png" alt="Virtual disks" width="1280" height="860" loading="lazy" data-shot="disks" hidden></div></div>
+<section id="features" class="sec"><div class="wrap">
+  <div class="head"><p class="k">What it does</p><h2>Find it, clean it, give it back</h2></div>
+  <div class="cells three"><div class="cell"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h11M4 18h6"/></svg><h3>Explorer</h3><p>Size tree of any folder. Stays on the Linux disk, counts hard links once.</p></div><div class="cell"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.5M20 4v4.5h-4.5M20 12a8 8 0 0 1-13.7 5.6L4 15.5M4 20v-4.5h4.5"/></svg><h3>Regenerable folders</h3><p>node_modules, .venv, target, __pycache__, with their age, verified before being flagged.</p></div><div class="cell"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14h4v-4H3zM8 14h4v-4H8zM13 14h4v-4h-4zM8 9h4V5H8z"/><path d="M2 16c2.5 4.5 15 5 20-1"/></svg><h3>Docker by project</h3><p>Images, containers and volumes mapped to the project folder they belong to.</p></div><div class="cell"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13"/></svg><h3>About 30 cleanups</h3><p>apt, journald, pip, npm, pnpm, uv, cargo, go, gradle, Playwright, VS Code Server.</p></div><div class="cell"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><path d="m6 7.5 1.3 1.3L9.5 6.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><path d="M4 16h7M13 16h7"/></svg><h3>Multi-select</h3><p>Tick files, folders and Docker objects across folders, delete them in one batch.</p></div><div class="cell"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M7 9l3 2-3 2M12 13h4M9 21h6"/></svg><h3>Two interfaces</h3><p>A fast terminal UI, or the same tool in your browser with wsldu --web.</p></div></div>
+</div></section>
+
+<section id="ai" class="sec"><div class="wrap split rev">
+  <img class="shot" src="img/en-plan.png" alt="" loading="lazy" width="1280" height="860">
+  <div>
+    <p class="k">AI mode</p>
+    <h2>The agent proposes, you decide</h2>
+    <p class="p">Let Claude Code, Codex or any agent look at your disk. It reads wsldu --report --json, writes a plan with a reason for every item, and you approve each one in the terminal or in the browser. A plan cannot be applied without a human.</p>
+    <p class="p"><a class="more" href="https://github.com/koffijoel/wsldu#ai-mode-the-agent-proposes-you-decide">How AI mode works →</a></p>
   </div>
 </div></section>
 
-<section id="compaction" class="band"><div class="wrap">
-  <h2>Compaction, as quiet as you want</h2><p class="sub">Compaction needs administrator rights and stops WSL for a minute. Choose how much it may interrupt you.</p>
-  <div class="grid three"><div class="card mode"><p class="meta">UAC + confirmation</p><h3>Interactive</h3><code>wsldu --compact</code><p>A PowerShell window lists the disks and asks before doing anything.</p></div><div class="card mode"><p class="meta">UAC only</p><h3>Silent</h3><code>wsldu --compact --yes</code><p>Hidden window, and a Windows notification with the result.</p></div><div class="card mode"><p class="meta">Approve once</p><h3>No prompt at all</h3><code>wsldu --install-task</code><p>Afterwards --compact --yes runs through a locked-down scheduled task.</p></div></div><p class="note">Docker Desktop is closed during the operation and restarted afterwards. Windows Home is supported through diskpart.</p>
+<section id="compaction" class="sec"><div class="wrap">
+  <div class="head"><p class="k">Compaction</p><h2>As quiet as you want</h2></div>
+  <div class="cells three"><div class="cell"><h3>Interactive</h3><code>wsldu --compact</code><p>UAC, then a PowerShell window lists the disks and asks before acting.</p></div><div class="cell"><h3>Silent</h3><code>wsldu --compact --yes</code><p>UAC only. Hidden window, a Windows notification with the result.</p></div><div class="cell"><h3>No prompt</h3><code>wsldu --install-task</code><p>Approve once. Afterwards --compact --yes runs through a locked-down task.</p></div></div>
 </div></section>
 
-<section id="ai" class="band alt"><div class="wrap ai">
-  <div><h2>AI mode: the agent proposes, you decide</h2><p class="sub">Let Claude Code, Codex, Gemini CLI or any agent look at your disk. It never deletes anything: it writes a plan, and you approve each item.</p><div class="ai-step"><span class="num">1</span><div><h3>The agent reads</h3><code>wsldu --report --json --scan ~</code></div></div><div class="ai-step"><span class="num">2</span><div><h3>It writes a plan</h3><code>~/wsldu-plan.json, a reason for every item</code></div></div><div class="ai-step"><span class="num">3</span><div><h3>You review</h3><code>wsldu --apply plan.json  or  wsldu --web --plan plan.json</code></div></div><p class="note">Every item is checked again before it is shown. System paths are refused. A plan cannot be applied without a human.</p></div>
-  <img src="img/en-plan.png" alt="" loading="lazy" width="1280" height="860">
+<section class="sec tight"><div class="wrap">
+  <div class="stats"><div class="stat"><b>60 KB</b><span>a single file, python3 only</span></div><div class="stat"><b>0</b><span>dependencies, no telemetry</span></div><div class="stat"><b>×2.25</b><span>faster scan on a cold disk</span></div><div class="stat"><b>2</b><span>languages, add yours in JSON</span></div></div>
 </div></section>
 
-<section id="install" class="band"><div class="wrap">
-  <h2>Install in one line</h2><p class="sub">A single 60 KB file. Only python3 is needed, and Ubuntu and Debian on WSL already have it.</p>
-  <div class="cmds"><div class="cmd"><div class="cmd-h"><span>Install</span><button class="copy" type="button" data-copy="curl -fsSL https://raw.githubusercontent.com/koffijoel/wsldu/main/install.sh | sh">Copy</button></div><pre><code>curl -fsSL https://raw.githubusercontent.com/koffijoel/wsldu/main/install.sh | sh</code></pre></div><div class="cmd"><div class="cmd-h"><span>Run</span><button class="copy" type="button" data-copy="wsldu          # terminal UI
-wsldu --web    # web UI">Copy</button></div><pre><code>wsldu          # terminal UI
-wsldu --web    # web UI</code></pre></div><div class="cmd"><div class="cmd-h"><span>Update</span><button class="copy" type="button" data-copy="wsldu --update
-# or: pipx install wsldu">Copy</button></div><pre><code>wsldu --update
-# or: pipx install wsldu</code></pre></div></div><p class="note">wsldu checks for a new release at most once a day and tells you. New versions are released automatically from main.</p>
+<section class="sec"><div class="wrap split">
+  <div><p class="k">Safety</p><h2>Nothing is deleted behind your back</h2></div>
+  <ul class="lines"><li>Every deletion asks first and shows the exact command</li><li>System paths, your home, ~/.ssh and Windows drives are always refused</li><li>The web UI listens on localhost only, with a random token per run</li><li>Compaction runs no Linux code with administrator rights</li></ul>
 </div></section>
 
-<section class="band alt"><div class="wrap">
-  <h2>Nothing is deleted behind your back</h2><ul class="checks"><li>Every deletion asks first and shows the exact command.</li><li>System paths, your home folder, ~/.ssh and Windows drives can never be deleted.</li><li>The web UI listens on localhost only, with a random token per run.</li><li>No dependencies, no telemetry. MIT licensed.</li></ul>
-  <p class="support"><a href="https://www.patreon.com/koffijoel">If wsldu saved your disk, you can support my work on Patreon.</a></p>
+<section id="install" class="sec"><div class="wrap">
+  <div class="band">
+    <h2>One line to install<span class="stop" aria-hidden="true"></span></h2>
+    <p>Then run wsldu, or wsldu --web for the browser.</p>
+    <div class="oneliner dark"><code>curl -fsSL https://raw.githubusercontent.com/koffijoel/wsldu/main/install.sh | sh</code><button class="copy" type="button" data-copy="curl -fsSL https://raw.githubusercontent.com/koffijoel/wsldu/main/install.sh | sh">Copy</button></div>
+    <div class="cta"><a class="btn light" href="https://github.com/koffijoel/wsldu#install">Read the docs</a>
+      <a class="btn ghost-dark" href="https://www.patreon.com/koffijoel">Patreon</a></div>
+  </div>
 </div></section>
 </main>
-<footer><div class="wrap foot"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="2" width="28" height="28" rx="8" fill="var(--accent)"/><path d="M9 21V11M14 21v-6M19 21v-3M24 21v-8" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg><p>wsldu is free software, MIT licensed. Not affiliated with Microsoft.</p><a href="https://github.com/koffijoel/wsldu">GitHub</a><a href="https://github.com/koffijoel/wsldu/releases">Releases</a>
-<a href="https://pypi.org/project/wsldu/">PyPI</a><a href="https://www.patreon.com/koffijoel">Patreon</a><a href="fr/">Français</a></div></footer>
+
+<footer><div class="wrap foot">
+  <div class="foot-brand"><a class="brand" href="#"><svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5" fill="currentColor"/><path d="M7 16V9M10.5 16v-4M14 16v-2" stroke="var(--bg)" stroke-width="2" stroke-linecap="round"/><rect x="16.25" y="7.5" width="2.5" height="8.5" rx="1" fill="var(--air)"/></svg><span>wsldu</span></a><p>Give your WSL disk space back to Windows. MIT licensed. Not affiliated with Microsoft.</p>
+    <a class="lang" href="fr/">Français</a></div>
+  <div><p class="col-h">Product</p><a href="#features">Features</a><a href="#compaction">Compaction</a><a href="#ai">AI mode</a><a href="#install">Install</a></div><div><p class="col-h">Docs</p><a href="https://github.com/koffijoel/wsldu#readme">README</a><a href="https://github.com/koffijoel/wsldu/blob/main/CHANGELOG.md">Changelog</a><a href="https://github.com/koffijoel/wsldu#translations">Translations</a></div><div><p class="col-h">Project</p><a href="https://github.com/koffijoel/wsldu">GitHub</a><a href="https://pypi.org/project/wsldu/">PyPI</a><a href="https://www.patreon.com/koffijoel">Patreon</a><a href="https://github.com/koffijoel/wsldu/blob/main/LICENSE">License</a></div>
+</div></footer>
 <script>
 document.querySelectorAll(".copy").forEach(function (b) {
   b.addEventListener("click", function () {
@@ -106,12 +124,6 @@ map.querySelectorAll(".seg button").forEach(function (b) {
   b.addEventListener("click", function () {
     map.dataset.state = b.dataset.state;
     map.querySelectorAll(".seg button").forEach(function (o) { o.setAttribute("aria-pressed", String(o === b)); });
-  });
-});
-document.querySelectorAll(".viewer .tabs button").forEach(function (b, n, all) {
-  b.addEventListener("click", function () {
-    all.forEach(function (o) { o.setAttribute("aria-selected", String(o === b)); });
-    document.querySelectorAll(".viewer img").forEach(function (im) { im.hidden = im.dataset.shot !== b.dataset.shot; });
   });
 });
 var menu = document.querySelector(".menu-btn"), nav = document.getElementById("nav");

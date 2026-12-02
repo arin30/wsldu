@@ -3,6 +3,19 @@
 All notable changes to wsldu. Versions follow [semver](https://semver.org); every version bump
 merged into `main` is released automatically (see `.github/workflows/release.yml`).
 
+## [1.3.0] - 2026-12-02
+
+- **Translations are JSON files**: `wsldu/locales/<code>.json`, keys are the English texts. Anyone
+  can add a language: drop a file in `~/.config/wsldu/locales/` to use it right away, or open a pull
+  request (`python3 tools/i18n_check.py --new de Deutsch German` creates the template). Missing
+  entries fall back to English; `pt_BR` matches `pt-BR` then `pt`. `--list-langs` lists them, the web
+  UI selector shows them all. The PowerShell compaction script and the size units are translated
+  from the same files. Python 3.9 or newer is now required.
+- **Website redesign** after PyUI's site: ink on white, hairlines instead of cards, centered hero
+  with the product shown in a window, the hatched "air" block as the headline's full stop, the
+  ext4.vhdx block map as a dark instrument, real figures only, a closing install band and a
+  multi-column footer.
+
 ## [1.2.0] - 2026-12-02
 
 Design pass with the kewos-ui-craft method (unslop + Emil Kowalski's design-engineering bar).

@@ -9,9 +9,10 @@ Never delete files, prune Docker, apply a plan or compact disks yourself.
 
 ## Working on this repository
 
-- Python standard library only, Python >= 3.8. No dependencies, ever.
-- Code and comments in English. Every user-facing string goes through `_()` (Python) or `t()`
-  (web page) and needs a French translation in `wsldu/lang_fr.py`: `python3 tools/i18n_check.py`.
+- Python standard library only, Python >= 3.9. No dependencies, ever.
+- Code and comments in English. Every user-facing string goes through `_()` (Python), `t()` (web
+  page) or `(T '...')` (PowerShell script) and needs its French entry in `wsldu/locales/fr.json`:
+  `python3 tools/i18n_check.py fr`. Other languages are community files in `wsldu/locales/`.
 - Tests: `python3 -m unittest discover -s tests`. Lint: `ruff check .`.
 - `wsldu/core.py` holds the logic (scan, Docker, cleanups, Windows side), `tui.py` the curses UI,
   `web.py` + `static/index.html` the web UI, `plan.py` the AI plans, `update.py` self-update.

@@ -292,6 +292,7 @@ class Handler(BaseHTTPRequestHandler):
                 return
             page = pkgutil.get_data("wsldu", "static/index.html").decode("utf-8")   # works inside wsldu.pyz
             boot = dict(token=self.state.token, lang=i18n.LANG, i18n=i18n.table(), version=__version__,
+                        langs=i18n.available(),
                         plan=bool(self.state.plan_path))
             page = page.replace("/*__BOOT__*/", "window.BOOT = " + json.dumps(boot, ensure_ascii=False) + ";")
             return self.send(200, page.encode(), "text/html; charset=utf-8")

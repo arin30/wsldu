@@ -47,7 +47,9 @@ REGEN_MARKERS = {
 def human(n):
     if n is None:
         return "?"
-    units = ("o", "Ko", "Mo", "Go", "To") if i18n.LANG == "fr" else ("B", "KB", "MB", "GB", "TB")
+    units = _("B KB MB GB TB").split()                # translatable: "o Ko Mo Go To" in French
+    if len(units) != 5:
+        units = ["B", "KB", "MB", "GB", "TB"]
     n = float(n)
     for unit in units:
         if abs(n) < 1024 or unit == units[-1]:
@@ -898,14 +900,17 @@ param(
   [string]$Lang = 'en',
   [string]$Log = ''        # JSON result (default: %LOCALAPPDATA%\wsldu\last-compact.json)
 )
-$fr = $Lang -like 'fr*'
-function T([string]$en, [string]$frText) { if ($fr) { $frText } else { $en } }
-function Pause-End { if (-not $Yes) { Read-Host (T 'Press Enter to close' 'Entrée pour fermer') | Out-Null } }
+# Messages of the interface language, injected by wsldu from wsldu/locales/<lang>.json
+$M = @{
+%%MESSAGES%%
+}
+function T([string]$s) { if ($M.ContainsKey($s) -and $M[$s]) { $M[$s] } else { $s } }
+function Pause-End { if (-not $Yes) { Read-Host (T 'Press Enter to close') | Out-Null } }
 %%DISCOVER%%
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole(
   [Security.Principal.WindowsBuiltInRole]::Administrator)
 if (-not $isAdmin) {
-  Write-Host (T 'This script must run as Administrator.' 'Ce script doit être lancé en administrateur.') -ForegroundColor Red
+  Write-Host (T 'This script must run as Administrator.') -ForegroundColor Red
   Pause-End; exit 1
 }
 if (-not $Log) { $Log = Join-Path $env:LOCALAPPDATA 'wsldu\last-compact.json' }
@@ -916,10 +921,10 @@ if ($Paths) { $targets = @($Paths -split '\|' | Where-Object { $_ }) }
 else { $targets = @((Get-WslduDisks) | ForEach-Object { $_.path }) }
 $targets = @($targets | Where-Object { $_ -like '*.vhdx' -and (Test-Path -LiteralPath $_) })
 if (-not $targets) {
-  Write-Host (T 'No virtual disk found.' 'Aucun disque virtuel trouvé.') -ForegroundColor Yellow
+  Write-Host (T 'No virtual disk found.') -ForegroundColor Yellow
   Stop-Transcript | Out-Null; Pause-End; exit 2
 }
-Write-Host (T 'Disks to compact:' 'Disques à compacter :')
+Write-Host (T 'Disks to compact:')
 foreach ($p in $targets) { Write-Host ('  {0,8:N1} GB  {1}' -f ((Get-Item -LiteralPath $p).Length / 1GB), $p) }
 
 # Docker Desktop keeps its disk open: close it during the operation, restart it afterwards.
@@ -929,15 +934,14 @@ if ($dockerProcs -and ($targets | Where-Object { $_ -match '\\Docker\\' })) {
   $dockerExe = ($dockerProcs | Where-Object { $_.ProcessName -eq 'Docker Desktop' } | Select-Object -First 1).Path
 }
 Write-Host ''
-Write-Host (T 'WARNING: every WSL session (terminals, editors, Docker containers...) will be stopped.' `
-              'ATTENTION : toutes les sessions WSL (terminaux, éditeurs, conteneurs Docker...) vont être arrêtées.') -ForegroundColor Yellow
-if ($dockerProcs) { Write-Host (T 'Docker Desktop will be closed and restarted.' 'Docker Desktop sera fermé puis relancé.') -ForegroundColor Yellow }
+Write-Host (T 'WARNING: every WSL session (terminals, editors, Docker containers...) will be stopped.') -ForegroundColor Yellow
+if ($dockerProcs) { Write-Host (T 'Docker Desktop will be closed and restarted.') -ForegroundColor Yellow }
 if (-not $Yes) {
-  $answer = Read-Host (T 'Type Y then Enter to continue' 'Tape O puis Entrée pour continuer')
-  if ($answer -notmatch '^(y|yes|o|oui)$') { Write-Host (T 'Cancelled.' 'Annulé.'); Stop-Transcript | Out-Null; exit 3 }
+  $answer = Read-Host (T 'Type Y then Enter to continue')
+  if ($answer -notmatch ('^(' + (T 'y|yes') + ')$')) { Write-Host (T 'Cancelled.'); Stop-Transcript | Out-Null; exit 3 }
 }
 if ($dockerProcs) { $dockerProcs | Stop-Process -Force -ErrorAction SilentlyContinue }
-Write-Host (T 'Shutting down WSL...' 'Arrêt de WSL...')
+Write-Host (T 'Shutting down WSL...')
 wsl.exe --shutdown
 Start-Sleep -Seconds 3
 
@@ -950,10 +954,10 @@ foreach ($p in $targets) {
     try { [IO.File]::Open($p, 'Open', 'ReadWrite', 'None').Close(); $free = $true; break } catch { Start-Sleep -Seconds 2 }
   }
   if (-not $free) {
-    $r.status = 'busy'; $r.error = (T 'File still in use, skipped.' 'Fichier toujours utilisé, ignoré.')
+    $r.status = 'busy'; $r.error = (T 'File still in use, skipped.')
     Write-Host "  $p : $($r.error)" -ForegroundColor Red
   } else {
-    Write-Host ((T 'Compacting {0} ({1:N1} GB)...' 'Compactage de {0} ({1:N1} Go)...') -f $p, ($r.before / 1GB))
+    Write-Host ((T 'Compacting {0} ({1:N1} GB)...') -f $p, ($r.before / 1GB))
     try {
       if ($useHyperV) { Optimize-VHD -Path $p -Mode Full -ErrorAction Stop }
       else {
@@ -966,7 +970,7 @@ foreach ($p in $targets) {
     } catch { $r.status = 'error'; $r.error = $_.Exception.Message; Write-Host "  $($r.error)" -ForegroundColor Red }
   }
   $r.after = (Get-Item -LiteralPath $p).Length
-  Write-Host ((T '  -> {0:N1} GB reclaimed' '  -> {0:N1} Go récupérés') -f (($r.before - $r.after) / 1GB)) -ForegroundColor Green
+  Write-Host ((T '  -> {0:N1} GB reclaimed') -f (($r.before - $r.after) / 1GB)) -ForegroundColor Green
   $results += [pscustomobject]$r
 }
 if ($dockerExe) { Start-Process explorer.exe -ArgumentList "`"$dockerExe`"" }   # explorer = non-elevated restart
@@ -978,7 +982,7 @@ foreach ($r in $results) { $reclaimed += ($r.before - $r.after) }
   method = $(if ($useHyperV) { 'Optimize-VHD' } else { 'diskpart' }); reclaimed = $reclaimed; disks = @($results)
 } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $Log -Encoding UTF8
 
-$msg = (T 'wsldu: {0:N1} GB given back to Windows.' 'wsldu : {0:N1} Go rendus à Windows.') -f ($reclaimed / 1GB)
+$msg = (T 'wsldu: {0:N1} GB given back to Windows.') -f ($reclaimed / 1GB)
 Write-Host ''; Write-Host $msg -ForegroundColor Green
 if ($Yes) {   # small Windows notification, since there is no window
   try {
@@ -1022,8 +1026,20 @@ exit 0
 REPO = os.environ.get("WSLDU_REPO", "koffijoel/wsldu")
 
 
+def _ps_messages(template):
+    """PowerShell hashtable lines with the translations of every T() message used by the script."""
+    keys = dict.fromkeys(re.findall(r"\(T '((?:[^']|'')*)'\)", template))
+    lines = []
+    for k in keys:
+        en = k.replace("''", "'")
+        tr = _(en)
+        if tr != en:
+            lines.append("  '" + k + "' = '" + tr.replace("'", "''") + "'")
+    return "\n".join(lines)
+
+
 def _fill(template):
-    return (template.replace("%%DISCOVER%%", DISCOVER_PS).replace("%%VERSION%%", __version__)
+    return (template.replace("%%MESSAGES%%", _ps_messages(template)).replace("%%DISCOVER%%", DISCOVER_PS).replace("%%VERSION%%", __version__)
             .replace("%%TASK%%", TASK_NAME).replace("%%REPO%%", REPO))
 
 

@@ -48,7 +48,9 @@ def build_parser():
     p.add_argument("--host", default="127.0.0.1", help=_("with --web: address to bind (default: 127.0.0.1)"))
     p.add_argument("--port", type=int, default=8765, help=_("with --web: port (default: 8765, 0 = random)"))
     p.add_argument("--no-browser", action="store_true", help=_("with --web: do not open the browser"))
-    p.add_argument("--lang", choices=i18n.SUPPORTED, help=_("interface language (default: auto)"))
+    p.add_argument("--lang", metavar="CODE",
+                   help=_("interface language: {codes} (default: auto)", codes=", ".join(i18n.available())))
+    p.add_argument("--list-langs", action="store_true", help=_("list the available languages and where to add yours"))
     p.add_argument("-V", "--version", action="version", version=f"wsldu {__version__}")
     return p
 
@@ -107,6 +109,12 @@ def main(argv=None):
     i18n.detect(known.lang)
     args = build_parser().parse_args(argv)
 
+    if args.list_langs:
+        for code, name in i18n.available().items():
+            print(f"  {code:<8} {name}")
+        print("\n" + _("Add or fix a language: copy a file from {src} to {dst}/<code>.json and translate the values.",
+                        src="https://github.com/koffijoel/wsldu/tree/main/wsldu/locales", dst=i18n.user_dir()))
+        return
     if args.update or args.check_update:
         from . import update
         ok, msg = update.self_update(check_only=args.check_update)

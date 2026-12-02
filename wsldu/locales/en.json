@@ -1,0 +1,10 @@
+{
+  "_meta": {
+    "name": "English",
+    "english_name": "English",
+    "authors": [
+      "Koffi Joel"
+    ],
+    "note": "English is the source language: keys are the English texts, so this file needs no strings."
+  }
+}
