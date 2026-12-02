@@ -1,0 +1,343 @@
+"""Local web UI: a small HTTP server (standard library only) serving one page and a JSON API.
+
+Security: binds to 127.0.0.1 by default, every request needs a random per-run token,
+and the Host header is checked (protects against DNS-rebinding from other web pages).
+"""
+import json
+import os
+import pkgutil
+import secrets
+import shutil
+import socket
+import subprocess
+import threading
+import time
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlparse
+
+from . import __version__, core, i18n, update
+from . import plan as plan_mod
+from .i18n import _
+
+MAX_CHILDREN = 1000
+MAX_OUTPUT = 20000
+
+
+def node_json(n):
+    return dict(name=n.name, path=n.path(), size=n.size, count=n.count, dir=n.is_dir,
+                regen=n.regen, error=n.error, mtime=int(n.mtime or 0))
+
+
+class State:
+    def __init__(self, root, plan_path=None):
+        self.plan_path = plan_path
+        self.plan = None
+        self.plan_items = None
+        self.scanner = core.Scanner(root).start()
+        self.docker = core.Docker()
+        if os.environ.get("WSLDU_DEMO_WINDOWS"):
+            self.docker.available = False
+        self.docker.refresh_async()
+        self.cleanup = None
+        self.measuring = False
+        self.win = None
+        self.win_lock = threading.Lock()
+        self.token = secrets.token_urlsafe(18)
+        self.busy = threading.Lock()          # one destructive action at a time
+
+    # ---- data
+    def summary(self):
+        sc = self.scanner
+        d = self.docker
+        return dict(version=__version__, lang=i18n.LANG, root=sc.root_path,
+                    is_root=core.IS_ROOT and not os.environ.get("WSLDU_DEMO_WINDOWS"), user=core.USER,
+                    distro=core.DISTRO, wsl=core.is_wsl(), used=shutil.disk_usage("/").used,
+                    update=update.notice(), plan=bool(self.plan_path),
+                    scan=sc.status(), docker=dict(available=d.available, loading=d.loading, error=d.error,
+                                                  summary=d.summary))
+
+    def tree(self, path):
+        sc = self.scanner
+        if not sc.done:
+            return dict(pending=True)
+        node = sc.find(path or sc.root_path)
+        if not node.is_dir:
+            node = node.parent
+        crumbs, n = [], node
+        while n is not None:
+            crumbs.append(dict(name=n.name, path=n.path()))
+            n = n.parent
+        return dict(path=node.path(), size=node.size, count=node.count, crumbs=list(reversed(crumbs)),
+                    children=[node_json(c) for c in node.children[:MAX_CHILDREN]],
+                    hidden=max(0, len(node.children) - MAX_CHILDREN),
+                    small=dict(size=node.small, count=node.nsmall))
+
+    def bigfiles(self):
+        sc = self.scanner
+        if not sc.done:
+            return dict(pending=True)
+        return dict(items=[dict(size=s, path=p) for s, p in sc.top_files])
+
+    def regen(self):
+        sc = self.scanner
+        if not sc.done:
+            return dict(pending=True)
+        return dict(items=[node_json(n) for n in sc.regen])
+
+    def docker_data(self):
+        d = self.docker
+        return dict(available=d.available, loading=d.loading, error=d.error, summary=d.summary,
+                    items=[dict(it, project_label=core.fmt_project(it.get("project")),
+                                cmd=d.delete_cmd(it["kind"], it["id"])) for it in d.items])
+
+    def cleanup_data(self):
+        d = self.docker
+        if self.cleanup is None and (d.loaded or not d.available or d.error or not d.loading):
+            self.cleanup = core.cleanup_items(d)
+            self.measuring = True
+            core.measure_cleanup(self.cleanup, lambda: setattr(self, "measuring", False))
+        if self.cleanup is None:
+            return dict(pending=True)
+        items = [dict(id=it["id"], label=_(it["label"]), warn=_(it["warn"]) if it.get("warn") else "",
+                      cmd=it.get("cmd"), root=it.get("root"), size=it.get("size"), info_only=it.get("info_only"),
+                      paths=it.get("paths"), measure=it.get("measure")) for it in self.cleanup]
+        return dict(items=items, measuring=self.measuring)
+
+    def plan_data(self):
+        if not self.plan_path:
+            return dict(items=[], loaded=False)
+        if self.plan_items is None:
+            self.plan = plan_mod.load(self.plan_path)
+            self.plan_items, self.plan_cleanup = plan_mod.resolve(self.plan, self.docker, self.cleanup)
+        return dict(loaded=True, path=self.plan_path, summary=self.plan.get("summary", ""),
+                    author=self.plan.get("author", ""), items=self.plan_items)
+
+    def windows(self, refresh=False):
+        demo = os.environ.get("WSLDU_DEMO_WINDOWS")       # screenshots for the docs, without real paths
+        if demo:
+            with open(demo, encoding="utf-8") as f:
+                return json.load(f)
+        with self.win_lock:
+            if self.win is None or refresh:
+                self.win = core.windows_info()
+            return self.win
+
+    # ---- actions
+    def act(self, name, body):
+        if name == "rescan":
+            self.scanner = core.Scanner(body.get("path") or self.scanner.root_path).start()
+            return dict(ok=True)
+        if name == "lang":
+            i18n.set_lang(body.get("lang"))
+            self.cleanup = None
+            return dict(ok=True, lang=i18n.LANG)
+        if name == "docker/refresh":
+            self.docker.refresh_async()
+            self.cleanup = None
+            return dict(ok=True)
+        if name == "cleanup/refresh":
+            self.cleanup = None
+            return dict(ok=True)
+        if name == "windows/refresh":
+            return dict(ok=True, windows=self.windows(refresh=True))
+        if not self.busy.acquire(blocking=False):
+            return dict(ok=False, message=_("Another action is still running."))
+        try:
+            return self._act_locked(name, body)
+        finally:
+            self.busy.release()
+
+    def _act_locked(self, name, body):
+        if name == "delete":
+            path = os.path.abspath(str(body.get("path") or ""))
+            if not self.scanner.contains(path):
+                return dict(ok=False, message=_("Refused: {path} is outside the scanned folder.", path=path))
+            ok, msg = core.delete_path(path)
+            if ok:
+                self.scanner.forget(path)
+            return dict(ok=ok, message=msg)
+        if name == "docker/delete":
+            try:
+                cmd = core.Docker.delete_cmd(body.get("kind"), body.get("id"))
+            except ValueError as ex:
+                return dict(ok=False, message=str(ex))
+            rc, out = core.run(cmd, timeout=900)
+            self.docker.refresh_async()
+            self.cleanup = None
+            return dict(ok=rc == 0, cmd=cmd, output=out[-MAX_OUTPUT:], rc=rc)
+        if name == "cleanup/run":
+            it = next((i for i in self.cleanup or [] if i["id"] == body.get("id")), None)
+            if not it or not it.get("cmd"):
+                return dict(ok=False, message=_("Unknown cleanup."))
+            rc, out = core.run_cleanup(it)
+            if it["cmd"].startswith("docker"):
+                self.docker.refresh_async()
+            return dict(ok=rc == 0, cmd=it["cmd"], output=out[-MAX_OUTPUT:], rc=rc, size=it.get("size"))
+        if name == "plan/apply":
+            self.plan_data()
+            it = next((i for i in self.plan_items or [] if i["n"] == body.get("n")), None)
+            if it is None or it.get("done"):
+                return dict(ok=False, message=_("Unknown or already applied item."))
+            ok, msg = plan_mod.execute(it, self.plan_cleanup)
+            it["done"] = ok
+            it["result"] = (msg or "")[-2000:]
+            if ok and it["type"] == "path":
+                self.scanner.forget(it["path"])
+            if it["type"] != "path":
+                self.docker.refresh_async()
+                self.cleanup = None
+            return dict(ok=ok, message=msg[-MAX_OUTPUT:] if msg else "", cmd=it.get("cmd"))
+        if name == "fstrim":
+            rc, out = core.fstrim()
+            return dict(ok=rc == 0, cmd="fstrim -av", output=out[-MAX_OUTPUT:], rc=rc)
+        if name in ("compact", "task/install", "task/uninstall"):
+            info = self.windows()
+            if info.get("error"):
+                return dict(ok=False, message=info["error"])
+            if name == "compact":
+                ok, msg = core.compact(info, paths=body.get("paths") or None, silent=bool(body.get("silent")))
+            elif name == "task/install":
+                ok, msg = core.install_task(info)
+            else:
+                ok, msg = core.uninstall_task(info)
+            self.win = None
+            return dict(ok=ok, message=msg)
+        return None
+
+
+class Handler(BaseHTTPRequestHandler):
+    state = None          # set by serve()
+    allowed_hosts = ()
+    server_version = "wsldu/" + __version__
+
+    def log_message(self, fmt, *args):   # keep the terminal quiet
+        pass
+
+    def send(self, code, body, ctype="application/json; charset=utf-8"):
+        data = body if isinstance(body, bytes) else json.dumps(body, ensure_ascii=False).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Content-Security-Policy",
+                         "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; "
+                         "img-src 'self' data:; frame-ancestors 'none'")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def guard(self, token):
+        if self.headers.get("Host", "") not in self.allowed_hosts:
+            self.send(403, {"error": "bad host"})
+            return False
+        if not secrets.compare_digest(token or "", self.state.token):
+            self.send(403, {"error": "bad token"})
+            return False
+        return True
+
+    def do_GET(self):
+        url = urlparse(self.path)
+        q = {k: v[0] for k, v in parse_qs(url.query).items()}
+        if url.path == "/favicon.ico":
+            return self.send(204, b"", "image/x-icon")
+        if url.path == "/":
+            if not self.guard(q.get("t")):
+                return
+            page = pkgutil.get_data("wsldu", "static/index.html").decode("utf-8")   # works inside wsldu.pyz
+            boot = dict(token=self.state.token, lang=i18n.LANG, i18n=i18n.table(), version=__version__,
+                        plan=bool(self.state.plan_path))
+            page = page.replace("/*__BOOT__*/", "window.BOOT = " + json.dumps(boot, ensure_ascii=False) + ";")
+            return self.send(200, page.encode(), "text/html; charset=utf-8")
+        if not url.path.startswith("/api/") or not self.guard(self.headers.get("X-Wsldu-Token")):
+            if not url.path.startswith("/api/"):
+                self.send(404, {"error": "not found"})
+            return
+        st = self.state
+        routes = {
+            "/api/state": st.summary,
+            "/api/tree": lambda: st.tree(q.get("path")),
+            "/api/bigfiles": st.bigfiles,
+            "/api/regen": st.regen,
+            "/api/docker": st.docker_data,
+            "/api/cleanup": st.cleanup_data,
+            "/api/plan": st.plan_data,
+            "/api/windows": lambda: st.windows(refresh=q.get("refresh") == "1"),
+        }
+        fn = routes.get(url.path)
+        if fn is None:
+            return self.send(404, {"error": "not found"})
+        try:
+            self.send(200, fn())
+        except Exception as ex:  # noqa: BLE001 - report errors to the page instead of dropping the connection
+            self.send(500, {"error": str(ex)})
+
+    def do_POST(self):
+        url = urlparse(self.path)
+        if not url.path.startswith("/api/") or not self.guard(self.headers.get("X-Wsldu-Token")):
+            if not url.path.startswith("/api/"):
+                self.send(404, {"error": "not found"})
+            return
+        if not (self.headers.get("Content-Type") or "").startswith("application/json"):
+            return self.send(415, {"error": "json expected"})
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+            body = json.loads(self.rfile.read(n) or b"{}") if n < 1_000_000 else {}
+        except ValueError:
+            return self.send(400, {"error": "bad json"})
+        name = url.path[len("/api/"):]
+        if name == "quit":
+            self.send(200, {"ok": True})
+            threading.Thread(target=self.server.shutdown, daemon=True).start()
+            return
+        try:
+            res = self.state.act(name, body)
+        except Exception as ex:  # noqa: BLE001
+            res = dict(ok=False, message=str(ex))
+        if res is None:
+            return self.send(404, {"error": "not found"})
+        self.send(200, res)
+
+
+def _free_port(host, port):
+    for p in [port] + list(range(port + 1, port + 30)) if port else [0]:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            try:
+                s.bind((host, p))
+                return s.getsockname()[1]
+            except OSError:
+                continue
+    raise OSError(_("No free port found."))
+
+
+def open_browser(url):
+    if core.has("wslview"):
+        return subprocess.Popen(["wslview", url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    exe = core.win_exe("explorer.exe")
+    if exe and core.is_wsl():
+        return subprocess.Popen([exe, url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, cwd="/")
+    return webbrowser.open(url)
+
+
+def serve(root, host="127.0.0.1", port=8765, browser=True, plan=None):
+    port = _free_port(host, port)
+    state = State(root, plan)
+    names = {host, "127.0.0.1", "localhost", "[::1]"}
+    Handler.state = state
+    Handler.allowed_hosts = tuple(f"{h}:{port}" for h in names)
+    httpd = ThreadingHTTPServer((host, port), Handler)
+    httpd.daemon_threads = True
+    url = f"http://{'localhost' if host in ('127.0.0.1', '0.0.0.0') else host}:{port}/?t={state.token}"
+    print(_("wsldu web UI: {url}", url=url))
+    print(_("(Ctrl+C or the Quit button to stop. The link contains a private access token.)"), flush=True)
+    if browser:
+        threading.Timer(0.3, open_browser, args=(url,)).start()
+    try:
+        httpd.serve_forever(poll_interval=0.3)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        httpd.server_close()
+        time.sleep(0.1)
+    print(_("wsldu web UI stopped."))

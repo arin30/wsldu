@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>wsldu : rends à Windows l&#x27;espace de ton disque WSL</title>
+<meta name="description" content="Trouve ce qui remplit ton disque WSL, fais le ménage et compacte ext4.vhdx pour que Windows récupère l&#x27;espace. Interface terminal et web, Docker, compatible agents IA. Libre et gratuit.">
+<meta property="og:title" content="wsldu : rends à Windows l&#x27;espace de ton disque WSL">
+<meta property="og:description" content="Trouve ce qui remplit ton disque WSL, fais le ménage et compacte ext4.vhdx pour que Windows récupère l&#x27;espace. Interface terminal et web, Docker, compatible agents IA. Libre et gratuit.">
+<meta property="og:image" content="https://koffijoel.github.io/wsldu/img/en-disks.png">
+<link rel="alternate" hreflang="en" href="https://koffijoel.github.io/wsldu/">
+<link rel="alternate" hreflang="fr" href="https://koffijoel.github.io/wsldu/fr/">
+<link rel="icon" href="../img/favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#0f7b6c">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="top"><div class="wrap top-in">
+  <a class="brand" href="#"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="2" width="28" height="28" rx="8" fill="var(--accent)"/><path d="M9 21V11M14 21v-6M19 21v-3M24 21v-8" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg><span>wsldu</span></a>
+  <nav class="nav"><a href="#why">Pourquoi</a><a href="#features">Fonctions</a><a href="#compaction">Compactage</a><a href="#ai">Mode IA</a><a href="#install">Installer</a></nav>
+  <div class="top-act"><a class="lang" href="../">English</a>
+  <a class="btn small" href="https://github.com/koffijoel/wsldu">GitHub</a></div>
+</div></header>
+<main>
+<section class="hero"><div class="wrap hero-in">
+  <div class="hero-text">
+    <p class="kicker">Libre et gratuit · v1.0.0 · pour WSL 2</p>
+    <h1>Tu as supprimé 40 Go dans WSL.<br><span class="hl">Windows n&#x27;en a récupéré aucun.</span></h1>
+    <p class="lead">WSL stocke Linux dans un disque virtuel qui grossit mais ne rétrécit jamais. wsldu trouve ce qui le remplit, fait le ménage sans risque, et compacte le disque pour que l&#x27;espace revienne vraiment à Windows.</p>
+    <div class="cta"><a class="btn" href="#install">Installer</a><a class="btn ghost" href="https://github.com/koffijoel/wsldu">Voir sur GitHub</a></div>
+    <div class="oneliner"><code>curl -fsSL https://raw.githubusercontent.com/koffijoel/wsldu/main/install.sh | sh</code><button class="copy" type="button" data-copy="curl -fsSL https://raw.githubusercontent.com/koffijoel/wsldu/main/install.sh | sh">Copier</button></div>
+  </div>
+  <div class="meter" aria-label="Ubuntu, vu par Windows">
+    <p class="meter-t">Ubuntu, vu par Windows</p>
+    <div class="bar-row"><span>utilisé par Linux</span><b>49 Go</b></div>
+    <div class="bar"><i style="width:38%"></i></div>
+    <div class="bar-row"><span>ext4.vhdx sur C:</span><b>128 Go</b></div>
+    <div class="bar warn"><i style="width:100%"></i></div>
+    <div class="bar-row"><span>après wsldu --compact</span><b class="ok">51 Go</b></div>
+    <div class="bar ok"><i class="grow" style="width:40%"></i></div>
+    <p class="gain">+77 Go → C:</p>
+  </div>
+</div>
+<div class="wrap shot-hero"><img src="../img/fr-disks.png" alt="wsldu web UI" width="1280" height="860"></div>
+</section>
+
+<section id="why" class="band"><div class="wrap">
+  <h2>Pourquoi ton disque C: reste plein</h2><div class="steps"><div class="step"><span class="num">1</span><h3>Linux utilise 49 Go</h3><p>Tu as fait le ménage : node_modules, images Docker, caches. Dans WSL, df est parfait.</p></div><div class="step"><span class="num">2</span><h3>Le .vhdx pèse toujours 128 Go</h3><p>Le fichier ext4.vhdx côté Windows ne rétrécit jamais tout seul. Il garde sa taille maximale.</p></div><div class="step"><span class="num">3</span><h3>Le compactage la rend</h3><p>fstrim, wsl --shutdown, puis Optimize-VHD ou diskpart en administrateur. wsldu fait tout en une commande.</p></div></div>
+</div></section>
+
+<section id="features" class="band alt"><div class="wrap">
+  <h2>Tout pour récupérer de la place</h2><div class="grid"><div class="card"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18M3 12h18M3 17h10"/></svg><h3>Explorateur</h3><p>Arborescence des tailles façon WinDirStat, reste sur le disque Linux, gère liens physiques et montages.</p></div><div class="card"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v6h6M20 20v-6h-6"/><path d="M5.5 15A7 7 0 0 0 18 17M18.5 9A7 7 0 0 0 6 7"/></svg><h3>Dossiers régénérables</h3><p>node_modules, .venv, target, __pycache__… avec leur âge, vérifiés avant d&#x27;être signalés.</p></div><div class="card"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="10" width="4" height="4"/><rect x="8" y="10" width="4" height="4"/><rect x="13" y="10" width="4" height="4"/><rect x="8" y="5" width="4" height="4"/><path d="M2 15c2 4 14 5 19-1"/></svg><h3>Docker par projet</h3><p>Images, conteneurs et volumes rattachés au dossier du projet concerné.</p></div><div class="card"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg><h3>~30 nettoyages</h3><p>apt, journald, pip, npm, pnpm, uv, cargo, go, gradle, Playwright, HuggingFace, VS Code Server…</p></div><div class="card"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 17h8M8 13h8"/></svg><h3>Disques virtuels</h3><p>Chaque .vhdx WSL et Docker Desktop, et exactement ce que le compactage va rendre.</p></div><div class="card"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M7 21h10M8 9l3 2-3 2M13 13h3"/></svg><h3>Deux interfaces</h3><p>Une interface terminal rapide, ou le même outil dans ton navigateur avec wsldu --web.</p></div></div>
+  <div class="shots"><figure><img src="../img/fr-explorer.png" alt="Explorateur" loading="lazy" width="1280" height="860"><figcaption>Explorateur</figcaption></figure><figure><img src="../img/fr-clean.png" alt="Nettoyages" loading="lazy" width="1280" height="860"><figcaption>Nettoyages</figcaption></figure><figure><img src="../img/fr-regen.png" alt="Dossiers régénérables" loading="lazy" width="1280" height="860"><figcaption>Dossiers régénérables</figcaption></figure></div>
+</div></section>
+
+<section id="compaction" class="band"><div class="wrap">
+  <h2>Le compactage, aussi discret que tu veux</h2><p class="sub">Le compactage demande les droits administrateur et arrête WSL une minute. Choisis ton niveau d&#x27;interruption.</p>
+  <div class="grid three"><div class="card mode"><span class="lvl">●●●</span><h3>Interactif</h3><code>wsldu --compact</code><p>Invite UAC, puis une fenêtre PowerShell montre les disques et demande confirmation.</p></div><div class="card mode"><span class="lvl">●●○</span><h3>Silencieux</h3><code>wsldu --compact --yes</code><p>Invite UAC seulement. Fenêtre cachée, notification Windows avec le résultat.</p></div><div class="card mode"><span class="lvl">●○○</span><h3>Aucune invite</h3><code>wsldu --install-task</code><p>Une approbation, une seule fois. Ensuite --compact --yes passe par une tâche planifiée verrouillée.</p></div></div><p class="note">Docker Desktop est fermé pendant l&#x27;opération puis relancé. Windows Famille est supporté via diskpart.</p>
+</div></section>
+
+<section id="ai" class="band alt"><div class="wrap ai">
+  <div><h2>Mode IA : l&#x27;agent propose, tu décides</h2><p class="sub">Laisse Claude Code, Codex, Gemini CLI ou n&#x27;importe quel agent analyser ton disque. Il ne supprime jamais rien : il écrit un plan, et tu valides chaque élément.</p><div class="ai-step"><span class="num">1</span><div><h3>L&#x27;agent lit</h3><code>wsldu --report --json --scan ~</code></div></div><div class="ai-step"><span class="num">2</span><div><h3>Il écrit un plan</h3><code>~/wsldu-plan.json, avec une raison pour chaque élément</code></div></div><div class="ai-step"><span class="num">3</span><div><h3>Tu valides</h3><code>wsldu --apply plan.json  ou  wsldu --web --plan plan.json</code></div></div><p class="note">Chaque élément est revérifié avant affichage. Les chemins système sont refusés. Impossible d&#x27;appliquer un plan sans humain.</p></div>
+  <img src="../img/fr-plan.png" alt="" loading="lazy" width="1280" height="860">
+</div></section>
+
+<section id="install" class="band"><div class="wrap">
+  <h2>Installation en une ligne</h2><p class="sub">Un seul fichier de 60 Ko. Seul python3 est requis, et il est déjà présent sur Ubuntu et Debian dans WSL.</p>
+  <div class="cmds"><div class="cmd"><div class="cmd-h"><span>Installer</span><button class="copy" type="button" data-copy="curl -fsSL https://raw.githubusercontent.com/koffijoel/wsldu/main/install.sh | sh">Copier</button></div><pre><code>curl -fsSL https://raw.githubusercontent.com/koffijoel/wsldu/main/install.sh | sh</code></pre></div><div class="cmd"><div class="cmd-h"><span>Lancer</span><button class="copy" type="button" data-copy="wsldu          # interface terminal
+wsldu --web    # interface web">Copier</button></div><pre><code>wsldu          # interface terminal
+wsldu --web    # interface web</code></pre></div><div class="cmd"><div class="cmd-h"><span>Mettre à jour</span><button class="copy" type="button" data-copy="wsldu --update">Copier</button></div><pre><code>wsldu --update</code></pre></div></div><p class="note">wsldu vérifie au plus une fois par jour si une nouvelle version existe et te prévient. Les versions sont publiées automatiquement depuis main.</p>
+</div></section>
+
+<section class="band alt"><div class="wrap">
+  <h2>Conçu pour inspirer confiance</h2><ul class="checks"><li>Chaque suppression demande confirmation et affiche la commande exacte.</li><li>Les chemins système, ton dossier home, ~/.ssh et les lecteurs Windows ne peuvent jamais être supprimés.</li><li>L&#x27;interface web n&#x27;écoute qu&#x27;en local, avec un jeton aléatoire à chaque lancement.</li><li>Aucune dépendance, aucune télémétrie. Licence MIT.</li></ul>
+</div></section>
+</main>
+<footer><div class="wrap foot"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="2" width="28" height="28" rx="8" fill="var(--accent)"/><path d="M9 21V11M14 21v-6M19 21v-3M24 21v-8" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg><p>wsldu est un logiciel libre sous licence MIT. Non affilié à Microsoft.</p><a href="https://github.com/koffijoel/wsldu">GitHub</a><a href="https://github.com/koffijoel/wsldu/releases">Releases</a>
+<a href="../">English</a></div></footer>
+<script>
+document.querySelectorAll(".copy").forEach(function (b) {
+  b.addEventListener("click", function () {
+    navigator.clipboard.writeText(b.dataset.copy).then(function () {
+      var old = b.textContent; b.textContent = "Copié"; setTimeout(function () { b.textContent = old; }, 1500);
+    });
+  });
+});
+</script>
+</body>
+</html>

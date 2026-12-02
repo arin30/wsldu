@@ -1,0 +1,39 @@
+# Every push to main is tested. When wsldu/__init__.py holds a version that has no tag yet,
+# a GitHub release vX.Y.Z is created with wsldu.pyz (+ sha256): `wsldu --update` and install.sh use it.
+name: Release
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: release
+jobs:
+  test:
+    uses: ./.github/workflows/test.yml
+  release:
+    needs: test
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Version
+        id: v
+        run: |
+          v=$(python3 -c "import re;print(re.search(r'__version__ = \"(.+?)\"', open('wsldu/__init__.py').read()).group(1))")
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          if git rev-parse "v$v" >/dev/null 2>&1; then echo "exists=true" >> "$GITHUB_OUTPUT"; else echo "exists=false" >> "$GITHUB_OUTPUT"; fi
+      - name: Build
+        if: steps.v.outputs.exists == 'false'
+        run: |
+          python3 tools/build_pyz.py
+          python3 dist/wsldu.pyz --version
+          python3 tools/changelog.py "${{ steps.v.outputs.version }}" > dist/NOTES.md
+      - name: Publish release
+        if: steps.v.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v${{ steps.v.outputs.version }}" dist/wsldu.pyz dist/wsldu.pyz.sha256 \
+            --title "wsldu ${{ steps.v.outputs.version }}" --notes-file dist/NOTES.md --target "$GITHUB_SHA"

@@ -1,0 +1,533 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>wsldu</title>
+<style>
+:root {
+  --bg: #f6f6f4; --panel: #ffffff; --ink: #1d1d1b; --muted: #6b6b66; --line: #e3e3de;
+  --accent: #0f7b6c; --accent-soft: #d9efe9; --warn: #a15c00; --warn-soft: #fbeed9;
+  --danger: #b42318; --danger-soft: #fde7e5; --bar: #c9d9d4; --bar-big: #0f7b6c;
+  --mono: ui-monospace, "Cascadia Code", "SFMono-Regular", Menlo, Consolas, monospace;
+  --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #161715; --panel: #1f201e; --ink: #ecece7; --muted: #9a9a93; --line: #2f302d;
+    --accent: #4cc2ad; --accent-soft: #19342f; --warn: #e3a74f; --warn-soft: #3a2c16;
+    --danger: #f07167; --danger-soft: #3d1f1c; --bar: #34413d; --bar-big: #4cc2ad;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 var(--sans); }
+button, select { font: inherit; color: inherit; }
+a { color: var(--accent); }
+code, .mono { font-family: var(--mono); font-size: 12.5px; }
+
+header { display: flex; align-items: center; gap: 14px; padding: 14px 24px; border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 5; }
+.brand { font-family: var(--mono); font-weight: 700; font-size: 18px; letter-spacing: -0.02em; }
+.brand span { color: var(--accent); }
+.chip { font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; }
+.spacer { flex: 1; }
+.status { font-size: 12.5px; color: var(--muted); max-width: 46vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+main { max-width: 1180px; margin: 0 auto; padding: 20px 24px 60px; }
+
+.meters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px; }
+.meter { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+.meter .k { font-size: 12px; color: var(--muted); }
+.meter .v { font-family: var(--mono); font-size: 22px; font-weight: 600; margin-top: 2px; }
+.meter.good .v { color: var(--accent); }
+.meter .s { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+nav { display: flex; gap: 2px; border-bottom: 1px solid var(--line); margin-bottom: 14px; overflow-x: auto; }
+nav button { background: none; border: 0; padding: 9px 14px; cursor: pointer; color: var(--muted); border-bottom: 2px solid transparent; white-space: nowrap; }
+nav button:hover { color: var(--ink); }
+nav button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
+nav .n { font-family: var(--mono); font-size: 11.5px; color: var(--muted); margin-left: 6px; }
+
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.toolbar { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.toolbar .title { font-weight: 600; }
+.crumbs { font-family: var(--mono); font-size: 13px; display: flex; flex-wrap: wrap; align-items: center; }
+.crumbs a { cursor: pointer; text-decoration: none; padding: 1px 2px; border-radius: 4px; }
+.crumbs a:hover { background: var(--accent-soft); }
+.crumbs .sep { color: var(--muted); padding: 0 1px; }
+
+.row { display: grid; align-items: center; gap: 12px; padding: 6px 14px; border-bottom: 1px solid var(--line); min-height: 36px; }
+.row:last-child { border-bottom: 0; }
+.row:hover { background: color-mix(in srgb, var(--accent-soft) 45%, transparent); }
+.row.click { cursor: pointer; }
+.rows-explorer .row { grid-template-columns: 110px 52px 86px 78px minmax(0, 1fr) 34px; }
+.rows-simple .row { grid-template-columns: 86px minmax(0, 1fr) auto; }
+.rows-regen .row { grid-template-columns: 86px 70px minmax(0, 1fr) auto; }
+.rows-docker .row { grid-template-columns: 86px 96px minmax(0, 1fr) 34px; }
+.rows-clean .row { grid-template-columns: 86px minmax(0, 1fr) auto; }
+.num { font-family: var(--mono); font-size: 12.5px; text-align: right; white-space: nowrap; }
+.dim { color: var(--muted); }
+.name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.name.dir { font-weight: 600; }
+.sub { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.track { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; }
+.fill { height: 100%; background: var(--bar); border-radius: 4px; }
+.fill.big { background: var(--bar-big); }
+.tag { display: inline-block; font-size: 11px; padding: 0 7px; border-radius: 999px; margin-left: 6px; vertical-align: 1px; font-weight: 500; }
+.tag.regen { background: var(--accent-soft); color: var(--accent); }
+.tag.lock { background: var(--warn-soft); color: var(--warn); }
+.tag.unused { background: var(--warn-soft); color: var(--warn); }
+.tag.root { background: var(--line); color: var(--muted); }
+
+.btn { border: 1px solid var(--line); background: var(--panel); border-radius: 7px; padding: 5px 12px; cursor: pointer; white-space: nowrap; }
+.btn:hover { border-color: var(--muted); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn.danger { color: var(--danger); }
+.btn.danger:hover { background: var(--danger-soft); border-color: var(--danger); }
+.btn:disabled { opacity: .5; cursor: progress; }
+.icon { width: 28px; height: 28px; padding: 0; display: inline-grid; place-items: center; border: 1px solid transparent; background: none; border-radius: 6px; cursor: pointer; color: var(--muted); }
+.icon:hover { color: var(--danger); background: var(--danger-soft); }
+.icon svg { width: 15px; height: 15px; }
+
+.empty { padding: 36px; text-align: center; color: var(--muted); }
+.note { padding: 12px 14px; font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); }
+.warnbox { margin: 12px 14px; padding: 10px 12px; border-radius: 8px; background: var(--warn-soft); color: var(--warn); font-size: 13px; }
+
+.disks { display: grid; gap: 10px; padding: 14px; }
+.disk { border: 1px solid var(--line); border-radius: 9px; padding: 12px 14px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; }
+.disk.current { border-color: var(--accent); }
+.disk .dn { font-weight: 600; }
+.disk .dp { font-family: var(--mono); font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.disk .ds { font-family: var(--mono); font-size: 18px; font-weight: 600; text-align: right; }
+.disk .gain { grid-column: 1 / -1; font-size: 13px; color: var(--accent); }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; padding: 0 14px 14px; }
+.explain { padding: 4px 18px 16px; font-size: 13.5px; max-width: 820px; }
+.explain h3 { font-size: 14px; margin: 14px 0 4px; }
+.explain ol { padding-left: 20px; margin: 4px 0; }
+
+dialog { border: 1px solid var(--line); border-radius: 12px; padding: 0; background: var(--panel); color: var(--ink); width: min(640px, 92vw); box-shadow: 0 20px 60px rgba(0,0,0,.25); }
+dialog::backdrop { background: rgba(0,0,0,.35); }
+dialog .dh { padding: 16px 18px 6px; font-weight: 600; font-size: 15px; }
+dialog .db { padding: 0 18px 12px; }
+dialog pre { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px; max-height: 50vh; overflow: auto; white-space: pre-wrap; word-break: break-word; font: 12px/1.45 var(--mono); }
+dialog .df { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 18px 16px; }
+
+#toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 9px 16px; border-radius: 8px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 80vw; }
+#toast.show { opacity: 1; }
+.spin { display: inline-block; width: 12px; height: 12px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: s .8s linear infinite; vertical-align: -2px; margin-right: 6px; }
+@keyframes s { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spin { animation: none; } #toast { transition: none; } }
+@media (max-width: 640px) {
+  header { flex-wrap: wrap; gap: 8px 10px; padding: 10px 14px; }
+  .status { order: 5; flex-basis: 100%; max-width: none; }
+  main { padding: 14px 12px 40px; }
+  .meter { padding: 10px 12px; }
+  .meter .v { font-size: 18px; }
+  .toolbar { padding: 10px 12px; }
+  .row { gap: 8px; padding: 6px 10px; }
+  .rows-simple .row, .rows-clean .row { grid-template-columns: 64px minmax(0, 1fr) auto; }
+  .rows-regen .row { grid-template-columns: 64px minmax(0, 1fr) auto; }
+  .rows-regen .row > :nth-child(2) { display: none; }
+  .rows-docker .row { grid-template-columns: 64px minmax(0, 1fr) 30px; }
+  .rows-docker .row > :nth-child(2) { display: none; }
+  .disk { grid-template-columns: minmax(0, 1fr); }
+  .disk .ds { text-align: left; }
+  .actions .btn { flex: 1 1 100%; }
+  .explain { padding: 4px 14px 14px; }
+}
+@media (max-width: 820px) {
+  .meters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rows-explorer .row { grid-template-columns: 64px 74px minmax(0, 1fr) 30px; }
+  .rows-explorer .row > :nth-child(2), .rows-explorer .row > :nth-child(4) { display: none; }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">wsl<span>du</span></div>
+  <span class="chip" id="distro"></span>
+  <span class="status" id="status"></span>
+  <div class="spacer"></div>
+  <select id="lang" class="btn" aria-label="Language">
+    <option value="en">English</option>
+    <option value="fr">Français</option>
+  </select>
+  <button class="btn" id="quit"></button>
+</header>
+<main>
+  <div id="update"></div>
+  <section class="meters" id="meters"></section>
+  <nav id="tabs" role="tablist"></nav>
+  <section id="view"></section>
+</main>
+<dialog id="dlg"><div class="dh"></div><div class="db"></div><div class="df"></div></dialog>
+<div id="toast" role="status"></div>
+<script>
+/*__BOOT__*/
+const B = window.BOOT || { token: "", lang: "en", i18n: {} };
+const t = (s, kw) => {
+  let r = B.i18n[s] || s;
+  if (kw) for (const k in kw) r = r.split("{" + k + "}").join(kw[k]);
+  return r;
+};
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const UNITS = B.lang === "fr" ? ["o", "Ko", "Mo", "Go", "To"] : ["B", "KB", "MB", "GB", "TB"];
+function human(n) {
+  if (n === null || n === undefined) return "—";
+  let i = 0; n = Number(n);
+  while (Math.abs(n) >= 1024 && i < UNITS.length - 1) { n /= 1024; i++; }
+  return i === 0 ? `${n.toFixed(0)} ${UNITS[0]}` : `${n.toFixed(1)} ${UNITS[i]}`;
+}
+const fmtInt = (n) => Number(n || 0).toLocaleString(B.lang === "fr" ? "fr-FR" : "en-US");
+const TRASH = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4M6.8 6.5v4.5M9.2 6.5v4.5"/></svg>';
+
+async function api(path, body) {
+  const opt = { headers: { "X-Wsldu-Token": B.token } };
+  if (body !== undefined) { opt.method = "POST"; opt.headers["Content-Type"] = "application/json"; opt.body = JSON.stringify(body); }
+  const r = await fetch(path, opt);
+  const j = await r.json().catch(() => ({ error: r.statusText }));
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+
+let toastTimer;
+function toast(msg) {
+  const el = $("#toast"); el.textContent = msg; el.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), 4200);
+}
+
+function dialog({ title, html, buttons }) {
+  const d = $("#dlg");
+  d.querySelector(".dh").textContent = title;
+  d.querySelector(".db").innerHTML = html || "";
+  const f = d.querySelector(".df"); f.innerHTML = "";
+  return new Promise((resolve) => {
+    for (const b of buttons) {
+      const el = document.createElement("button");
+      el.className = "btn " + (b.cls || ""); el.textContent = b.label;
+      el.onclick = () => { d.close(); resolve(b.value); };
+      f.appendChild(el);
+    }
+    d.onclose = () => resolve(d.returnValue === "" ? false : undefined);
+    d.showModal();
+    f.lastChild && f.lastChild.focus();
+  });
+}
+const confirmBox = (title, html, okLabel, danger = true) => dialog({ title, html, buttons: [
+  { label: t("Cancel"), value: false }, { label: okLabel || t("Confirm"), value: true, cls: danger ? "danger" : "primary" }] });
+const outputBox = (res) => dialog({
+  title: res.ok ? t("Done") : t("Failed"),
+  html: (res.cmd ? `<p class="mono">$ ${esc(res.cmd)}</p>` : "") +
+        (res.message ? `<p>${esc(res.message)}</p>` : "") +
+        (res.output ? `<pre>${esc(res.output)}</pre>` : "") +
+        (res.rc !== undefined ? `<p class="dim">${esc(t("exit code"))} ${res.rc}</p>` : ""),
+  buttons: [{ label: t("Close"), value: true, cls: "primary" }] });
+
+async function busy(btn, fn) {
+  const old = btn ? btn.innerHTML : "";
+  if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spin"></span>' + old; }
+  try { return await fn(); }
+  catch (e) { toast(e.message); }
+  finally { if (btn) { btn.disabled = false; btn.innerHTML = old; } }
+}
+
+// ---------------------------------------------------------------- state
+const TABS = [
+  ["explorer", "Explorer"], ["big", "Big files"], ["regen", "Regenerable"],
+  ["docker", "Docker"], ["clean", "Cleanup"], ["disks", "Virtual disks"],
+];
+if (B.plan) TABS.unshift(["plan", "AI plan"]);
+let tab = location.hash.slice(1) || (B.plan ? "plan" : "explorer");
+let cwd = null, S = null, W = null;
+
+function renderTabs() {
+  $("#tabs").innerHTML = TABS.map(([id, label]) =>
+    `<button role="tab" data-tab="${id}" aria-selected="${id === tab}">${esc(t(label))}</button>`).join("");
+  $("#tabs").querySelectorAll("button").forEach((b) => b.onclick = () => { tab = b.dataset.tab; location.hash = tab; renderTabs(); load(); });
+}
+
+function renderMeters() {
+  const cur = W && !W.error ? (W.disks || []).find((d) => d.current) : null;
+  const drive = cur || (W && W.disks && W.disks[0]);
+  const m = [
+    { k: t("Used inside Linux"), v: cur && cur.used != null ? human(cur.used) : (S ? human(S.used) : "…"), s: t("whole distro (/)") },
+    { k: t("Virtual disk on Windows"), v: cur ? human(cur.size) : (W ? "—" : "…"), s: cur ? cur.drive + " · ext4.vhdx" : (W && W.error ? W.error : "") },
+    { k: t("Given back by compaction"), v: cur ? "~" + human(cur.reclaimable) : (W ? "—" : "…"), s: t("estimate"), good: true },
+    { k: drive ? t("{drive} free", { drive: drive.drive }) : t("Windows drive free"), v: drive ? human(drive.drive_free) : (W ? "—" : "…"),
+      s: drive ? t("of {total}", { total: human(drive.drive_total) }) : "" },
+  ];
+  $("#meters").innerHTML = m.map((x) => `<div class="meter ${x.good ? "good" : ""}"><div class="k">${esc(x.k)}</div>
+    <div class="v">${esc(x.v)}</div><div class="s">${esc(x.s)}</div></div>`).join("");
+}
+
+function renderStatus() {
+  if (!S) return;
+  $("#distro").textContent = (S.distro || "Linux") + (S.is_root ? " · root" : "") + " · v" + S.version;
+  const sc = S.scan;
+  $("#status").innerHTML = sc.done
+    ? esc(t("{root}: {size} · {files} files · scanned in {secs}s", { root: sc.root, size: human(sc.bytes), files: fmtInt(sc.files), secs: Math.round(sc.elapsed) }))
+      + (sc.errors && !S.is_root ? " · " + esc(t("{n} unreadable (run with sudo to see everything)", { n: sc.errors })) : "")
+    : '<span class="spin"></span>' + esc(t("Scanning… {size} · {files} files", { size: human(sc.bytes), files: fmtInt(sc.files) }));
+}
+
+async function poll() {
+  try {
+    const wasDone = S && S.scan.done;
+    S = await api("/api/state");
+    renderStatus(); renderMeters();
+    $("#update").innerHTML = S.update ? `<div class="warnbox" style="margin:0 0 14px">${esc(t("wsldu {new} is available (you have {cur}): run `wsldu --update`.", { new: S.update, cur: S.version }))}</div>` : "";
+    if (!wasDone && S.scan.done && ["explorer", "big", "regen"].includes(tab)) load();
+  } catch (e) { $("#status").textContent = t("Connection lost: wsldu is not running anymore."); }
+  setTimeout(poll, S && S.scan.done && !S.docker.loading ? 5000 : 1000);
+}
+
+async function loadWindows(refresh) {
+  try { W = await api("/api/windows" + (refresh ? "?refresh=1" : "")); } catch (e) { W = { error: e.message, disks: [] }; }
+  renderMeters();
+}
+
+// ---------------------------------------------------------------- views
+const view = () => $("#view");
+const pending = (msg) => `<div class="panel"><div class="empty"><span class="spin"></span>${esc(msg)}</div></div>`;
+
+async function deletePath(path, size) {
+  const ok = await confirmBox(t("Delete permanently?"),
+    `<p class="mono">${esc(path)}</p><p>${esc(t("{size} will be freed. This cannot be undone.", { size: human(size) }))}</p>`, t("Delete"));
+  if (!ok) return;
+  const r = await api("/api/delete", { path });
+  toast(r.message);
+  if (!r.ok) await outputBox(r);
+  load();
+}
+
+async function viewExplorer() {
+  const d = await api("/api/tree" + (cwd ? "?path=" + encodeURIComponent(cwd) : ""));
+  if (d.pending) return view().innerHTML = pending(t("Scanning… (the other tabs are already usable)"));
+  cwd = d.path;
+  const total = d.size || 1;
+  const rows = d.children.slice();
+  if (d.small.count) rows.push({ small: true, size: d.small.size, count: d.small.count });
+  rows.sort((a, b) => b.size - a.size);
+  const crumbs = d.crumbs.map((c, i) => `<a data-path="${esc(c.path)}">${esc(i === 0 ? c.path : c.name)}</a>`).join('<span class="sep">/</span>');
+  view().innerHTML = `<div class="panel">
+    <div class="toolbar"><div class="crumbs">${crumbs}</div><div class="spacer"></div>
+      <span class="dim num">${esc(human(d.size))} · ${esc(t("{n} files", { n: fmtInt(d.count) }))}</span>
+      <button class="btn" id="rescan">${esc(t("Rescan"))}</button></div>
+    <div class="rows-explorer">${rows.map((r, i) => {
+      const frac = r.size / total;
+      const name = r.small ? `<span class="dim">${esc(t("[{n} small files < 1 MB]", { n: fmtInt(r.count) }))}</span>`
+        : `<span class="name ${r.dir ? "dir" : ""}">${esc(r.name)}${r.dir ? "/" : ""}</span>` +
+          (r.regen ? `<span class="tag regen">${esc(t("regenerable"))}</span>` : "") +
+          (r.error ? `<span class="tag lock">${esc(t("unreadable"))}</span>` : "");
+      return `<div class="row ${r.dir ? "click" : ""}" data-i="${i}">
+        <div class="track"><div class="fill ${frac > 0.1 ? "big" : ""}" style="width:${Math.max(frac * 100, 0.5).toFixed(1)}%"></div></div>
+        <div class="num dim">${(frac * 100).toFixed(1)}%</div><div class="num">${esc(human(r.size))}</div>
+        <div class="num dim">${fmtInt(r.count)}</div><div class="name">${name}</div>
+        <div>${r.small ? "" : `<button class="icon" data-del="${i}" title="${esc(t("Delete"))}">${TRASH}</button>`}</div></div>`;
+    }).join("") || `<div class="empty">${esc(t("(empty)"))}</div>`}${d.hidden ? `<div class="note">${esc(t("{n} more entries not shown.", { n: d.hidden }))}</div>` : ""}</div></div>`;
+  view().querySelectorAll(".crumbs a").forEach((a) => a.onclick = () => { cwd = a.dataset.path; load(); });
+  view().querySelectorAll(".row.click").forEach((el) => el.onclick = (e) => {
+    if (e.target.closest("button")) return;
+    cwd = rows[el.dataset.i].path; load();
+  });
+  view().querySelectorAll("[data-del]").forEach((b) => b.onclick = () => { const r = rows[b.dataset.del]; deletePath(r.path, r.size); });
+  $("#rescan").onclick = async () => { await api("/api/rescan", { path: S ? S.root : undefined }); cwd = null; load(); };
+}
+
+async function viewBig() {
+  const d = await api("/api/bigfiles");
+  if (d.pending) return view().innerHTML = pending(t("Available once the scan is finished…"));
+  view().innerHTML = `<div class="panel"><div class="toolbar"><span class="title">${esc(t("{n} biggest files", { n: d.items.length }))}</span></div>
+    <div class="rows-simple">${d.items.map((r, i) => `<div class="row"><div class="num">${esc(human(r.size))}</div>
+      <div class="name mono click" data-go="${i}" title="${esc(t("Open the folder"))}">${esc(r.path)}</div>
+      <button class="icon" data-del="${i}" title="${esc(t("Delete"))}">${TRASH}</button></div>`).join("") || `<div class="empty">${esc(t("(empty)"))}</div>`}</div></div>`;
+  view().querySelectorAll("[data-go]").forEach((el) => el.onclick = () => {
+    const p = d.items[el.dataset.go].path; cwd = p.slice(0, p.lastIndexOf("/")) || "/"; tab = "explorer"; renderTabs(); load(); });
+  view().querySelectorAll("[data-del]").forEach((b) => b.onclick = () => { const r = d.items[b.dataset.del]; deletePath(r.path, r.size); });
+}
+
+async function viewRegen() {
+  const d = await api("/api/regen");
+  if (d.pending) return view().innerHTML = pending(t("Available once the scan is finished…"));
+  const tot = d.items.reduce((a, r) => a + r.size, 0);
+  const now = Date.now() / 1000;
+  view().innerHTML = `<div class="panel"><div class="toolbar"><span class="title">${esc(t("Regenerable folders"))}</span>
+    <span class="dim">${esc(t("{n} folders · {size} — node_modules, .venv, target, __pycache__… can be rebuilt with your package manager.", { n: d.items.length, size: human(tot) }))}</span></div>
+    <div class="rows-regen">${d.items.map((r, i) => `<div class="row"><div class="num">${esc(human(r.size))}</div>
+      <div class="num dim" title="${esc(t("last modified"))}">${esc(t("{n} d", { n: r.mtime ? Math.floor((now - r.mtime) / 86400) : "?" }))}</div>
+      <div class="name mono">${esc(r.path)}</div>
+      <button class="btn danger" data-del="${i}">${esc(t("Delete"))}</button></div>`).join("") || `<div class="empty">${esc(t("Nothing found."))}</div>`}</div></div>`;
+  view().querySelectorAll("[data-del]").forEach((b) => b.onclick = () => { const r = d.items[b.dataset.del]; deletePath(r.path, r.size); });
+}
+
+const KIND = { container: "container", image: "image", volume: "volume", "build-cache": "build cache" };
+async function viewDocker() {
+  const d = await api("/api/docker");
+  if (!d.available) return view().innerHTML = `<div class="panel"><div class="empty">${esc(t("docker not found."))}</div></div>`;
+  if (d.error) return view().innerHTML = `<div class="panel"><div class="warnbox">${esc(t("Docker error: {err}", { err: d.error }))}</div></div>`;
+  if (d.loading && !d.items.length) return view().innerHTML = pending(t("Loading details (docker system df -v)…"));
+  view().innerHTML = `<div class="panel"><div class="toolbar"><span class="title">Docker</span>
+      <span class="dim">${d.summary.map((s) => esc(`${t(s.type)} ${human(s.size)} (${t("{x} reclaimable", { x: human(s.reclaimable) })})`)).join(" · ")}</span>
+      <div class="spacer"></div><button class="btn" id="drefresh">${esc(t("Refresh"))}</button></div>
+    <div class="rows-docker">${d.items.map((it, i) => `<div class="row"><div class="num">${esc(human(it.size))}</div>
+      <div class="dim">${esc(t(KIND[it.kind]))}</div>
+      <div style="min-width:0"><div class="name">${esc(it.label)}${it.unused ? `<span class="tag unused">${esc(t("unused"))}</span>` : ""}</div>
+        <div class="sub">${esc(it.info)}${it.project_label ? " · " + esc(it.project_label) : ""}</div></div>
+      <button class="icon" data-del="${i}" title="${esc(t("Delete"))}">${TRASH}</button></div>`).join("") || `<div class="empty">${esc(t("Nothing found."))}</div>`}</div>
+    <div class="note">${esc(t("A « ? » after a project folder means it was guessed from the name."))}</div></div>`;
+  $("#drefresh").onclick = async () => { await api("/api/docker/refresh", {}); setTimeout(load, 600); };
+  view().querySelectorAll("[data-del]").forEach((b) => b.onclick = async () => {
+    const it = d.items[b.dataset.del];
+    if (!await confirmBox(t("Remove this Docker object?"), `<p class="mono">$ ${esc(it.cmd)}</p>`, t("Remove"))) return;
+    await busy(b, async () => { const r = await api("/api/docker/delete", { kind: it.kind, id: it.id }); await outputBox(r); });
+    load();
+  });
+}
+
+async function viewClean() {
+  const d = await api("/api/cleanup");
+  if (d.pending) return view().innerHTML = pending(t("Waiting for Docker information…"));
+  const tot = d.items.reduce((a, r) => a + (r.cmd && !r.info_only ? r.size || 0 : 0), 0);
+  view().innerHTML = `<div class="panel"><div class="toolbar"><span class="title">${esc(t("Suggested cleanups — ~{size} reclaimable", { size: human(tot) }))}</span>
+      ${d.measuring ? `<span class="dim"><span class="spin"></span>${esc(t("measuring…"))}</span>` : ""}
+      <div class="spacer"></div><button class="btn" id="cref">${esc(t("Measure again"))}</button></div>
+    <div class="rows-clean">${d.items.map((it, i) => `<div class="row"><div class="num">${it.size != null ? esc(human(it.size)) : (d.measuring && it.measure ? "…" : "—")}</div>
+      <div style="min-width:0"><div class="name">${esc(it.label)}${it.root && !(S && S.is_root) ? '<span class="tag root">root</span>' : ""}</div>
+        <div class="sub mono">${it.cmd ? "$ " + esc(it.cmd) : esc(t("(no command — open it in the explorer)"))}</div>
+        ${it.warn ? `<div class="sub" style="color:var(--warn)">⚠ ${esc(it.warn)}</div>` : ""}</div>
+      ${it.cmd ? `<button class="btn ${it.info_only ? "" : "danger"}" data-run="${i}">${esc(it.info_only ? t("Show") : t("Clean"))}</button>`
+               : `<button class="btn" data-open="${i}">${esc(t("Explore"))}</button>`}</div>`).join("")}</div></div>`;
+  if (d.measuring) setTimeout(() => tab === "clean" && load(), 1500);
+  $("#cref").onclick = async () => { await api("/api/cleanup/refresh", {}); load(); };
+  view().querySelectorAll("[data-open]").forEach((b) => b.onclick = () => {
+    cwd = d.items[b.dataset.open].paths[0]; tab = "explorer"; renderTabs(); load(); });
+  view().querySelectorAll("[data-run]").forEach((b) => b.onclick = async () => {
+    const it = d.items[b.dataset.run];
+    if (!it.info_only && !await confirmBox(it.label, `<p class="mono">$ ${esc(it.cmd)}</p>${it.warn ? `<div class="warnbox" style="margin:8px 0">⚠ ${esc(it.warn)}</div>` : ""}`, t("Run"))) return;
+    await busy(b, async () => { const r = await api("/api/cleanup/run", { id: it.id }); await outputBox(r); });
+    load();
+  });
+}
+
+async function viewDisks() {
+  if (!W) { view().innerHTML = pending(t("Asking Windows…")); await loadWindows(); }
+  const w = W;
+  if (w.error) return view().innerHTML = `<div class="panel"><div class="warnbox">${esc(w.error)}</div></div>`;
+  const drives = {};
+  for (const d of w.disks) if (d.drive_free != null) drives[d.drive] = d;
+  const last = w.last;
+  const task = w.task ? (w.task_outdated ? t("installed but outdated") : t("installed")) : t("not installed");
+  view().innerHTML = `<div class="panel">
+    <div class="toolbar"><span class="title">${esc(t("WSL virtual disks (Windows side)"))}</span><div class="spacer"></div>
+      <button class="btn" id="wref">${esc(t("Refresh"))}</button></div>
+    <div class="disks">${w.disks.map((d) => `<div class="disk ${d.current ? "current" : ""}">
+      <div><div class="dn">${esc(d.name)} ${d.current ? `<span class="tag regen">${esc(t("this distro"))}</span>` : ""}${d.kind === "docker" ? '<span class="tag root">Docker Desktop</span>' : ""}</div>
+      <div class="dp">${esc(d.win)}</div></div><div class="ds">${esc(human(d.size))}</div>
+      ${d.current ? `<div class="gain">${esc(t("Linux uses {used} → about {rec} can be given back to Windows.", { used: human(d.used), rec: human(d.reclaimable) }))}</div>` : ""}
+      </div>`).join("") || `<div class="empty">${esc(t("No virtual disk found."))}</div>`}</div>
+    <div class="note">${Object.values(drives).map((d) => esc(t("{drive}\\ free: {free} / {total}", { drive: d.drive, free: human(d.drive_free), total: human(d.drive_total) }))).join(" · ")}
+      ${last ? " · " + esc(t("Last compaction: {date} ({rec} reclaimed)", { date: String(last.date || "?").slice(0, 16).replace("T", " "), rec: human(last.reclaimed) })) : ""}
+      · ${esc(t("Method: {m} · silent task: {t}", { m: w.hyperv ? "Optimize-VHD" : "diskpart", t: task }))}</div>
+    <div class="warnbox">${esc(t("Compaction stops WSL (all terminals, editors and containers, and this page). Save your work first. Run wsldu again afterwards."))}</div>
+    <div class="actions">
+      <button class="btn primary" id="c-int">${esc(t("Compact (confirm in PowerShell)"))}</button>
+      <button class="btn" id="c-sil">${esc(t("Compact silently"))}</button>
+      <button class="btn" id="fstrim">fstrim</button>
+      ${w.task && !w.task_outdated ? `<button class="btn" id="t-rm">${esc(t("Remove silent task"))}</button>`
+        : `<button class="btn" id="t-in">${esc(w.task ? t("Update silent task") : t("Install silent task"))}</button>`}
+    </div>
+    <div class="explain">
+      <h3>${esc(t("Why doesn't the .vhdx shrink?"))}</h3>
+      <p>${esc(t("WSL 2 stores each distribution in a virtual disk file (ext4.vhdx) that grows automatically but never shrinks. Deleting files frees space inside Linux, not on Windows. Compaction rewrites the file without its empty blocks."))}</p>
+      <ol>
+        <li>${esc(t("Clean up with the other tabs."))}</li>
+        <li>${esc(t("Compact: wsldu runs fstrim, then a PowerShell window (Administrator, UAC prompt) stops WSL and compacts the disks."))}</li>
+        <li>${esc(t("Silent: same thing without any question (only the UAC prompt) and a Windows notification at the end. Install the silent task once to skip even the UAC prompt."))}</li>
+      </ol>
+    </div></div>`;
+  $("#wref").onclick = (e) => busy(e.currentTarget, async () => { await loadWindows(true); load(); });
+  $("#fstrim").onclick = (e) => busy(e.currentTarget, async () => outputBox(await api("/api/fstrim", {})));
+  const compact = async (silent, btn) => {
+    const ok = await confirmBox(silent ? t("Compact silently?") : t("Compact now?"),
+      `<p>${esc(t("WSL will be stopped (this page too). Disks:"))}</p><pre>${esc(w.disks.map((d) => `${human(d.size).padStart(10)}  ${d.win}`).join("\n"))}</pre>`, t("Compact"));
+    if (!ok) return;
+    await busy(btn, async () => {
+      const r = await api("/api/compact", { silent });
+      await outputBox(r);
+    });
+  };
+  $("#c-int").onclick = (e) => compact(false, e.currentTarget);
+  $("#c-sil").onclick = (e) => compact(true, e.currentTarget);
+  const tin = $("#t-in"), trm = $("#t-rm");
+  if (tin) tin.onclick = async (e) => {
+    const btn = e.currentTarget;
+    if (!await confirmBox(t("Install the silent task?"), `<p>${esc(t("A Windows scheduled task named wsldu-compact is created (one UAC prompt). Its script is copied to C:\\ProgramData\\wsldu, writable by administrators only. Afterwards, silent compaction runs without any prompt."))}</p>`, t("Install"), false)) return;
+    await busy(btn, async () => { await outputBox(await api("/api/task/install", {})); await loadWindows(true); load(); });
+  };
+  if (trm) trm.onclick = async (e) => {
+    const btn = e.currentTarget;
+    if (!await confirmBox(t("Remove the silent compaction task?"), "", t("Remove"))) return;
+    await busy(btn, async () => { await outputBox(await api("/api/task/uninstall", {})); await loadWindows(true); load(); });
+  };
+}
+
+async function viewPlan() {
+  view().innerHTML = pending(t("Checking the plan…"));
+  const d = await api("/api/plan");
+  const open = d.items.filter((i) => i.ok && !i.done);
+  const tot = open.reduce((a, i) => a + (i.size || 0), 0);
+  view().innerHTML = `<div class="panel">
+    <div class="toolbar"><span class="title">${esc(d.summary || t("AI plan"))}</span>
+      <span class="dim">${esc(t("proposed by {author}", { author: d.author || "?" }))} · ${esc(d.path)}</span></div>
+    <div class="warnbox">${esc(t("Nothing has been deleted. Review each proposal and apply only what you agree with."))}</div>
+    <div class="toolbar"><label><input type="checkbox" id="pall"> ${esc(t("Select all"))}</label><div class="spacer"></div>
+      <span class="dim" id="psel"></span><button class="btn danger" id="papply">${esc(t("Apply selected"))}</button></div>
+    <div class="rows-clean">${d.items.map((it) => `<div class="row">
+      <div class="num">${it.size != null ? esc(human(it.size)) : "—"}</div>
+      <div style="min-width:0"><div class="name">${esc(it.label)} <span class="tag root">${esc(it.type)}</span>
+        ${it.done ? `<span class="tag regen">${esc(t("done"))}</span>` : ""}</div>
+        ${it.reason ? `<div class="sub">${esc(t("why: {reason}", { reason: it.reason }))}</div>` : ""}
+        ${it.cmd ? `<div class="sub mono">$ ${esc(it.cmd)}</div>` : ""}
+        ${!it.ok ? `<div class="sub" style="color:var(--warn)">${esc(t("skipped: {problem}", { problem: it.problem }))}</div>` : ""}</div>
+      <div>${it.ok && !it.done ? `<input type="checkbox" class="pchk" data-n="${it.n}" aria-label="${esc(t("Select"))}">` : ""}</div></div>`).join("")}</div>
+    <div class="note">${esc(t("Up to {size} could be freed.", { size: human(tot) }))}</div></div>`;
+  const boxes = [...view().querySelectorAll(".pchk")];
+  const upd = () => { const sel = d.items.filter((i) => boxes.some((b) => b.checked && +b.dataset.n === i.n));
+    $("#psel").textContent = t("{n} selected · {size}", { n: sel.length, size: human(sel.reduce((a, i) => a + (i.size || 0), 0)) }); };
+  boxes.forEach((b) => b.onchange = upd); upd();
+  $("#pall").onchange = (e) => { boxes.forEach((b) => b.checked = e.target.checked); upd(); };
+  $("#papply").onclick = async (e) => {
+    const ns = boxes.filter((b) => b.checked).map((b) => +b.dataset.n);
+    if (!ns.length) return toast(t("Nothing selected."));
+    if (!await confirmBox(t("Apply {n} item(s)?", { n: ns.length }), `<p>${esc(t("This cannot be undone."))}</p>`, t("Apply"))) return;
+    const log = [];
+    await busy(e.currentTarget, async () => {
+      for (const n of ns) { const r = await api("/api/plan/apply", { n }); log.push(`${r.ok ? "✓" : "✗"} ${d.items[n].label}${r.ok ? "" : "\n   " + (r.message || "")}`); }
+    });
+    await dialog({ title: t("Done"), html: `<pre>${esc(log.join("\n"))}</pre>`, buttons: [{ label: t("Close"), value: true, cls: "primary" }] });
+    load();
+  };
+}
+
+const VIEWS = { plan: viewPlan, explorer: viewExplorer, big: viewBig, regen: viewRegen, docker: viewDocker, clean: viewClean, disks: viewDisks };
+async function load() {
+  try { await (VIEWS[tab] || viewExplorer)(); }
+  catch (e) { view().innerHTML = `<div class="panel"><div class="warnbox">${esc(e.message)}</div></div>`; }
+}
+
+// ---------------------------------------------------------------- boot
+document.documentElement.lang = B.lang;
+$("#lang").value = B.lang;
+$("#lang").onchange = async (e) => { await api("/api/lang", { lang: e.target.value }); location.reload(); };
+$("#quit").textContent = t("Quit");
+$("#quit").onclick = async () => {
+  if (!await confirmBox(t("Stop wsldu?"), `<p>${esc(t("The web server will stop. Run wsldu --web to start it again."))}</p>`, t("Quit"), false)) return;
+  await api("/api/quit", {}).catch(() => {});
+  document.body.innerHTML = `<main><div class="panel"><div class="empty">${esc(t("wsldu stopped. You can close this tab."))}</div></div></main>`;
+};
+window.addEventListener("hashchange", () => { const h = location.hash.slice(1); if (h && h !== tab && VIEWS[h]) { tab = h; renderTabs(); load(); } });
+renderTabs(); renderMeters(); poll(); load(); loadWindows();
+</script>
+</body>
+</html>

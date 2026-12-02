@@ -1,0 +1,245 @@
+"""Unit and smoke tests (standard library only): python3 -m unittest discover -s tests"""
+import json
+import os
+import shutil
+import sys
+import tempfile
+import threading
+import time
+import unittest
+import urllib.error
+import urllib.request
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+from wsldu import core, i18n  # noqa: E402
+
+
+def make_tree(base):
+    def w(rel, size):
+        p = os.path.join(base, rel)
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, "wb") as f:
+            f.write(os.urandom(size))
+    w("proj/node_modules/a/index.js", 4096)
+    w("proj/big.bin", 2 << 20)
+    w("proj/src/main.py", 100)
+    w("rust/Cargo.toml", 10)
+    w("rust/target/debug/app", 1 << 20)
+    w("notrust/target/file.txt", 10)          # "target" without Cargo.toml: not regenerable
+    w("py/.venv/pyvenv.cfg", 10)
+
+
+class Helpers(unittest.TestCase):
+    def setUp(self):
+        i18n.set_lang("en")
+
+    def test_human(self):
+        self.assertEqual(core.human(0), "0 B")
+        self.assertEqual(core.human(1536), "1.5 KB")
+        self.assertEqual(core.human(None), "?")
+        i18n.set_lang("fr")
+        self.assertEqual(core.human(3 << 30), "3.0 Go")
+
+    def test_parse_docker_size(self):
+        self.assertEqual(core.parse_docker_size("1.5GB"), 1_500_000_000)
+        self.assertEqual(core.parse_docker_size("0B"), 0)
+        self.assertEqual(core.parse_docker_size("garbage"), 0)
+
+    def test_guess_by_name(self):
+        dirs = {"shop": ["/h/project/shop"], "api_v2": ["/h/x/api_v2"]}
+        self.assertEqual(core.guess_by_name("shop-local-pg", dirs), "/h/project/shop")
+        self.assertEqual(core.guess_by_name("api_v2-db-1", dirs), "/h/x/api_v2")
+        self.assertIsNone(core.guess_by_name("other", dirs))
+
+    def test_protected(self):
+        for p in ("/", "/usr", "/etc/", "/mnt/c", core.HOME, "/var/lib/docker"):
+            self.assertTrue(core.is_protected(p), p)
+        self.assertFalse(core.is_protected(os.path.join(core.HOME, "project/x/node_modules")))
+
+    def test_docker_delete_cmd(self):
+        self.assertEqual(core.Docker.delete_cmd("image", "abc123"), "docker rmi abc123")
+        with self.assertRaises(ValueError):
+            core.Docker.delete_cmd("image", "x; rm -rf /")
+        with self.assertRaises(ValueError):
+            core.Docker.delete_cmd("bogus", "abc")
+
+    def test_lang_detect(self):
+        self.assertEqual(i18n.detect("fr_CA.UTF-8"), "fr")
+        self.assertEqual(i18n.detect("de"), "en")
+        self.assertEqual(i18n._("Delete"), "Delete")
+        i18n.set_lang("fr")
+        self.assertEqual(i18n._("Deleted: {path}", path="/x"), "Supprimé : /x")
+
+    def test_translations_complete(self):
+        sys.path.insert(0, os.path.join(ROOT, "tools"))
+        import i18n_check
+        from wsldu.lang_fr import FR
+        self.assertEqual(sorted(i18n_check.all_strings() - set(FR)), [])
+        for en, fr in FR.items():                         # placeholders must survive translation
+            self.assertEqual(sorted(_fields(en)), sorted(_fields(fr)), en)
+
+    def test_cleanup_items_have_ids(self):
+        d = core.Docker()
+        d.available = False
+        items = core.cleanup_items(d)
+        self.assertEqual(len({i["id"] for i in items}), len(items))
+
+
+def _fields(s):
+    import string
+    return [f for _, f, _, _ in string.Formatter().parse(s) if f]
+
+
+class ScannerTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        make_tree(self.tmp)
+        self.sc = core.Scanner(self.tmp)
+        self.sc.run()
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_tree(self):
+        self.assertTrue(self.sc.done)
+        self.assertEqual(self.sc.files, 7)
+        self.assertGreaterEqual(self.sc.root.size, 3 << 20)
+        big = [p for _, p in self.sc.top_files]
+        self.assertIn(os.path.join(self.tmp, "proj/big.bin"), big)
+
+    def test_regen_markers(self):
+        regen = sorted(os.path.relpath(n.path(), self.tmp) for n in self.sc.regen)
+        self.assertEqual(regen, ["proj/node_modules", "py/.venv", "rust/target"])
+
+    def test_delete_and_forget(self):
+        path = os.path.join(self.tmp, "proj/node_modules")
+        before = self.sc.root.size
+        ok, _msg = core.delete_path(path)
+        self.assertTrue(ok)
+        self.sc.forget(path)
+        self.assertFalse(os.path.exists(path))
+        self.assertLess(self.sc.root.size, before)
+        self.assertNotIn(path, [n.path() for n in self.sc.regen])
+
+
+class WebTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from http.server import ThreadingHTTPServer
+        from wsldu import web
+        i18n.set_lang("en")
+        cls.tmp = tempfile.mkdtemp()
+        make_tree(cls.tmp)
+        cls.state = web.State(cls.tmp)
+        while not cls.state.scanner.done:          # State() already started the scan
+            time.sleep(0.02)
+        cls.state.docker.available = False
+        web.Handler.state = cls.state
+        cls.httpd = ThreadingHTTPServer(("127.0.0.1", 0), web.Handler)
+        cls.port = cls.httpd.server_address[1]
+        web.Handler.allowed_hosts = (f"127.0.0.1:{cls.port}",)
+        threading.Thread(target=cls.httpd.serve_forever, daemon=True).start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.httpd.shutdown()
+        cls.httpd.server_close()
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def call(self, path, body=None, token=True):
+        req = urllib.request.Request(f"http://127.0.0.1:{self.port}{path}",
+                                     data=None if body is None else json.dumps(body).encode())
+        if token:
+            req.add_header("X-Wsldu-Token", self.state.token)
+        if body is not None:
+            req.add_header("Content-Type", "application/json")
+        with urllib.request.urlopen(req, timeout=10) as r:
+            return json.loads(r.read())
+
+    def test_requires_token(self):
+        with self.assertRaises(urllib.error.HTTPError) as ctx:
+            self.call("/api/state", token=False)
+        self.assertEqual(ctx.exception.code, 403)
+        with self.assertRaises(urllib.error.HTTPError):
+            urllib.request.urlopen(f"http://127.0.0.1:{self.port}/?t=wrong", timeout=5)
+
+    def test_page(self):
+        with urllib.request.urlopen(f"http://127.0.0.1:{self.port}/?t={self.state.token}", timeout=5) as r:
+            html = r.read().decode()
+        self.assertIn("window.BOOT", html)
+
+    def test_tree_and_delete(self):
+        st = self.call("/api/state")
+        self.assertTrue(st["scan"]["done"])
+        tree = self.call("/api/tree?path=" + self.tmp + "/proj")
+        names = {c["name"] for c in tree["children"]}
+        self.assertIn("node_modules", names)
+        res = self.call("/api/delete", {"path": self.tmp + "/proj/node_modules"})
+        self.assertTrue(res["ok"], res)
+        res = self.call("/api/delete", {"path": "/etc"})
+        self.assertFalse(res["ok"])
+
+    def test_regen_and_big(self):
+        self.assertTrue(self.call("/api/bigfiles")["items"])
+        self.assertIn("items", self.call("/api/regen"))
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+class PlanTest(unittest.TestCase):
+    def test_resolve_and_execute(self):
+        from wsldu import plan
+        tmp = tempfile.mkdtemp()
+        try:
+            make_tree(tmp)
+            target = os.path.join(tmp, "proj/node_modules")
+            p = os.path.join(tmp, "plan.json")
+            with open(p, "w") as f:
+                json.dump({"wsldu_plan": 1, "author": "test", "items": [
+                    {"type": "path", "path": target, "reason": "old"},
+                    {"type": "path", "path": "/usr"},
+                    {"type": "cleanup", "id": "does-not-exist"},
+                    {"type": "docker", "kind": "image", "id": "x; rm -rf /"},
+                    {"type": "weird"}]}, f)
+            d = core.Docker()
+            d.available = False
+            items, cleanup = plan.resolve(plan.load(p), d)
+            self.assertEqual([i["ok"] for i in items], [True, False, False, False, False])
+            ok, _msg = plan.execute(items[0], cleanup)
+            self.assertTrue(ok)
+            self.assertFalse(os.path.exists(target))
+            self.assertFalse(plan.execute(items[1], cleanup)[0])
+            with open(p, "w") as f:
+                json.dump({"items": []}, f)
+            with self.assertRaises(ValueError):
+                plan.load(p)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
+class ZipappTest(unittest.TestCase):
+    def test_pyz_runs(self):
+        import subprocess
+        sys.path.insert(0, os.path.join(ROOT, "tools"))
+        import build_pyz
+        out = tempfile.mkdtemp()
+        try:
+            pyz = build_pyz.build(out)
+            r = subprocess.run([sys.executable, pyz, "--version"], capture_output=True, text=True)
+            self.assertIn("wsldu", r.stdout)
+            import zipfile
+            self.assertIn("wsldu/static/index.html", zipfile.ZipFile(pyz).namelist())
+            self.assertIn("wsldu/skill/SKILL.md", zipfile.ZipFile(pyz).namelist())
+        finally:
+            shutil.rmtree(out, ignore_errors=True)
+
+
+class UpdateTest(unittest.TestCase):
+    def test_parse(self):
+        from wsldu import update
+        self.assertGreater(update.parse("v1.10.0"), update.parse("1.9.9"))
+        self.assertEqual(update.parse("1.0.0"), (1, 0, 0))

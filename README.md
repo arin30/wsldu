@@ -1,0 +1,271 @@
+<div align="center">
+
+# wsldu
+
+**Find what fills your WSL disk, clean it up, and actually give the space back to Windows.**
+
+Terminal UI · local web UI · Docker aware · one-click VHDX compaction · AI-agent ready · zero dependencies
+
+[Website](https://koffijoel.github.io/wsldu/) · [Install](#install) · [Usage](#usage) · [Compaction](#giving-the-space-back-to-windows) · [AI mode](#ai-mode-the-agent-proposes-you-decide) · [Français](README.fr.md)
+
+<img src="docs/img/en-disks.png" alt="wsldu web UI: virtual disks tab" width="860">
+
+</div>
+
+---
+
+## The story
+
+My Windows `C:` drive was down to a few gigabytes. I opened WSL, found a pile of old
+`node_modules`, Docker images and caches, deleted **tens of gigabytes** of them, and went back to Windows
+expecting relief.
+
+**Free space on C: had not moved. Not one byte.**
+
+That is how WSL 2 works: every distribution lives in a virtual disk file,
+`ext4.vhdx`, which **grows automatically but never shrinks**. Deleting files frees space *inside*
+Linux; the file on Windows keeps its biggest size forever. Getting the space back means running
+`fstrim`, shutting WSL down, and compacting the file from an **administrator** PowerShell with
+`Optimize-VHD` (Windows Pro) or `diskpart` (Windows Home), after finding where the `.vhdx`
+actually lives, including Docker Desktop's.
+
+I did that by hand a few times, then wrote **wsldu** so that nobody has to again.
+
+## What it does
+
+| | |
+|---|---|
+| **Explorer** | WinDirStat-style size tree of any folder (does not cross into `/mnt/c`, handles hard links and bind mounts). |
+| **Big files** | The 300 biggest files, one key or click to open or delete. |
+| **Regenerable** | `node_modules`, `.venv`, `target`, `__pycache__`, `.next`, `.gradle`... with their age. Ambiguous names are verified (`target` needs a `Cargo.toml`/`pom.xml`, `.venv` a `pyvenv.cfg`). |
+| **Docker** | Images, containers, volumes and build cache, **mapped to the project folder** they belong to (compose labels, bind mounts, name guessing). |
+| **Cleanup** | ~30 one-click cleanups with their size: apt, journald, pip, npm, yarn, pnpm, uv, cargo, go, maven, gradle, Playwright, HuggingFace, VS Code Server, Docker prune... Each shows the exact command and a warning when it matters. |
+| **Virtual disks** | Every WSL and Docker Desktop `.vhdx`, its size on Windows, space used inside Linux, and **how much compaction will give back**. Compact in one click, interactively or silently. |
+| **AI plan** | An AI agent proposes what to delete, **you approve item by item**. |
+
+Everything runs locally. English and French, auto-detected.
+
+<table><tr>
+<td><img src="docs/img/en-explorer.png" alt="Explorer"></td>
+<td><img src="docs/img/en-clean.png" alt="Cleanup catalogue"></td>
+</tr></table>
+
+## Install
+
+wsldu is a single 60 KB file. It only needs `python3`, which Ubuntu and Debian on WSL already have.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/koffijoel/wsldu/main/install.sh | sh
+```
+
+This downloads the latest release (`wsldu.pyz`, sha256-checked) to `~/.local/bin/wsldu`.
+
+<details><summary>Other ways</summary>
+
+```sh
+# pipx / pip
+pipx install git+https://github.com/koffijoel/wsldu
+
+# from a clone (updates with git pull)
+git clone https://github.com/koffijoel/wsldu && ln -s "$PWD/wsldu/bin/wsldu" ~/.local/bin/wsldu
+
+# manual
+curl -fLo ~/.local/bin/wsldu https://github.com/koffijoel/wsldu/releases/latest/download/wsldu.pyz
+chmod +x ~/.local/bin/wsldu
+```
+</details>
+
+### Updates
+
+```sh
+wsldu --update          # download and install the latest release (sha256 checked)
+wsldu --check-update    # just tell me
+```
+
+wsldu checks GitHub at most once a day, in the background, and shows a one-line notice when a
+new version exists. Set `WSLDU_NO_UPDATE_CHECK=1` to disable it. Releases are produced
+automatically by CI for every version merged into `main`.
+
+## Usage
+
+```sh
+wsldu                 # terminal UI on /
+sudo wsldu            # recommended: also sees /var/lib/docker, /root, other users' files
+wsldu ~/projects      # any folder
+wsldu --web           # the same tool in your browser
+wsldu --report        # text report;  --json for scripts;  --scan ~ to include folders
+wsldu --compact       # give the space back to Windows (see below)
+```
+
+### Terminal UI
+
+`1`-`6` or `Tab` switch tabs, arrows / `j` `k` move, `Enter` opens, `d` deletes (always asks
+first), `r` rescans, `?` shows help, `q` quits.
+
+### Web UI
+
+`wsldu --web` starts a small local server and opens your Windows browser on it.
+
+- It listens on `127.0.0.1` only; WSL forwards it to Windows.
+- Each run creates a random access token that is part of the URL.
+- The `Host` header is checked, which blocks DNS-rebinding attacks.
+- It uses only the Python standard library: no framework, no CDN.
+
+Options: `--port`, `--no-browser`, `--lang en|fr`. Stop it with the **Quit** button or `Ctrl+C`.
+
+## Giving the space back to Windows
+
+```sh
+wsldu --compact             # asks for confirmation in an admin PowerShell window
+wsldu --compact --yes       # silent: no question, hidden window, Windows notification at the end
+wsldu --compact --disk Ubuntu   # only some disks (name or .vhdx path, repeatable)
+```
+
+What happens:
+
+1. `fstrim` marks the freed blocks. wsldu runs it as root through `wsl.exe -u root`, so no sudo password is needed.
+2. Windows shows a **UAC prompt**: compaction needs administrator rights.
+3. A PowerShell script stops WSL (`wsl --shutdown`) and waits for the disks to be released.
+4. If Docker Desktop is running, the script closes it and restarts it at the end.
+5. Each disk is compacted with `Optimize-VHD`, or `diskpart` when Hyper-V tools are missing.
+6. The result is written to `%LOCALAPPDATA%\wsldu\last-compact.json`, and wsldu shows it the next time it runs.
+
+> **WSL is stopped during compaction**: every terminal, editor session and container. Save your
+> work first.
+
+### Fully silent mode (no prompt at all)
+
+The UAC prompt is a Windows security boundary and cannot be skipped by a script. The standard,
+explicit way around it is a scheduled task that you approve **once**:
+
+```sh
+wsldu --install-task     # one UAC prompt now
+wsldu --compact --yes    # from now on: no prompt, no window, just a notification
+wsldu --uninstall-task   # remove it
+```
+
+The task (`wsldu-compact`) runs `C:\ProgramData\wsldu\compact.ps1` with highest privileges.
+
+- **Admin-only script.** That folder is restricted so only administrators can modify the
+  script. A user-level process cannot swap the script for something else.
+- **Version check.** The script carries its version; wsldu tells you when the installed task is
+  outdated.
+- **No Linux code runs elevated.** The elevated script never runs code from inside your distros:
+  it only calls `wsl --shutdown`.
+
+Run it from Windows directly if you prefer: `schtasks /run /tn wsldu-compact`.
+
+## AI mode: the agent proposes, you decide
+
+Let any AI coding agent on your machine (Claude Code, Codex, Gemini CLI, Cursor...) look at your
+disk and **suggest** what to delete. The agent never deletes anything itself:
+
+1. It reads `wsldu --report --json --scan ~`, which lists folders, big files, regenerable folders
+   with their age, caches, Docker objects and virtual disks.
+2. It writes a plan, `~/wsldu-plan.json`, with a reason for every item.
+3. **You** review it, item by item, in the terminal or in the browser with checkboxes:
+
+```sh
+wsldu --apply ~/wsldu-plan.json        # y / n / all / quit for each item
+wsldu --web --plan ~/wsldu-plan.json   # checkboxes, "Apply selected"
+```
+
+Every item is re-checked against the machine before it is shown. Protected system paths,
+missing files, unknown cleanups and invalid Docker ids are refused. **There is intentionally no
+non-interactive way to apply a plan.**
+
+<img src="docs/img/en-plan.png" alt="AI plan review in the web UI" width="860">
+
+Install the skill for Claude Code:
+
+```sh
+wsldu --install-skill        # -> ~/.claude/skills/wsldu/SKILL.md
+```
+
+Then ask: *"my WSL disk is full, what can I delete?"*. For other agents, point them to
+[`wsldu/skill/SKILL.md`](wsldu/skill/SKILL.md) or [`AGENTS.md`](AGENTS.md).
+
+<details><summary>Plan format</summary>
+
+```json
+{
+  "wsldu_plan": 1,
+  "author": "Claude Code",
+  "summary": "Free ~12 GB: stale node_modules, pip/npm caches, dangling Docker images",
+  "items": [
+    {"type": "path", "path": "/home/me/old-app/node_modules", "reason": "not modified for 412 days"},
+    {"type": "cleanup", "id": "pip-cache", "reason": "pip cache, re-downloaded on demand"},
+    {"type": "docker", "kind": "image", "id": "4f2a9c1e7b3d", "reason": "dangling image"}
+  ]
+}
+```
+</details>
+
+## Safety
+
+- **Every deletion asks first.** Deletions are permanent, so wsldu always shows the path or the
+  exact command before running it.
+- **Protected paths.** System directories (`/`, `/usr`, `/etc`, `/var/lib/docker`...), your home
+  folder itself, `~/.ssh`, `~/.gnupg`, `~/.config` and Windows drives are always refused.
+- **Validated Docker ids.** Docker object ids are checked before use, and commands are built
+  without shell injection.
+- **Local web UI only.** It listens on localhost, requires a per-run random token, and checks the
+  `Host` header.
+- **Root when needed.** Commands that need root use `sudo`. Without a terminal (web UI), they fall
+  back to `wsl.exe -u root`: you own the distro, so no password is needed.
+
+## Performance
+
+wsldu walks the disk with `os.scandir`. It starts with a single thread and adds threads (up to 8)
+only while the disk is the bottleneck. On a warm cache, Python threads only add contention.
+
+| 1.53 M files, 280 k folders | warm cache | cold cache |
+|---|---|---|
+| single thread | 12.3 s | 262 s |
+| **wsldu (adaptive)** | **10.8 to 16.6 s** | **116 s (×2.25)** |
+| `du -sx` (C, reference) | 3.9 s | n/a |
+
+All tabs except the explorer work while the scan runs.
+
+## FAQ
+
+**Why not `wsl --manage <distro> --set-sparse true`?** Sparse VHDs shrink automatically, but
+Microsoft documents corruption risks and the setting is not the default. Manual compaction is
+safe and predictable.
+
+**Windows Home?** Supported: wsldu uses `diskpart` when `Optimize-VHD` (Hyper-V) is not available.
+
+**Docker Desktop?** Its disks (`docker_data.vhdx`, older `ext4.vhdx`) are detected and compacted
+too. Its images are listed in the Docker tab when Docker Desktop integration is enabled for your
+distro.
+
+**WSL 1?** WSL 1 distros have no virtual disk: the analysis and cleanup tabs work, compaction is
+not needed.
+
+**Configuration?**
+
+| Variable | Effect |
+|---|---|
+| `WSLDU_LANG` | Force the language (`en`, `fr`). |
+| `WSLDU_PROJECTS` | Project roots used to map Docker objects to folders, separated by `:`. Default: `project:projects:src:code:dev:work:repos:git:workspace`. |
+| `WSLDU_THREADS` | Maximum number of scan threads. |
+| `WSLDU_NO_UPDATE_CHECK=1` | Disable the daily update check. |
+
+## Contributing
+
+Issues and pull requests are welcome. wsldu has no dependencies and must stay that way.
+
+```sh
+python3 -m unittest discover -s tests   # tests
+python3 tools/i18n_check.py             # every UI string has a French translation
+python3 tools/build_pyz.py              # build dist/wsldu.pyz
+```
+
+New language: copy `wsldu/lang_fr.py`, translate the values, and register it in `wsldu/i18n.py`.
+
+To release, bump `__version__` in `wsldu/__init__.py` and add a `CHANGELOG.md` section. CI tags
+and publishes the release when the change lands on `main`.
+
+## License
+
+[MIT](LICENSE)

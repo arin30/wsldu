@@ -1,0 +1,8 @@
+{"error": "", "hyperv": false, "task": true, "task_outdated": false,
+ "last": {"date": "2026-11-28T18:42:10", "reclaimed": 41231686041},
+ "disks": [
+  {"name": "Ubuntu", "win": "C:\\Users\\alex\\AppData\\Local\\wsl\\{3f1c...}\\ext4.vhdx", "kind": "distro", "size": 137438953472,
+   "current": true, "used": 52613349376, "reclaimable": 84825604096, "drive": "C:", "drive_free": 9126805504, "drive_total": 510622302208},
+  {"name": "Docker Desktop (disk)", "win": "C:\\Users\\alex\\AppData\\Local\\Docker\\wsl\\disk\\docker_data.vhdx", "kind": "docker", "size": 64424509440,
+   "current": false, "used": null, "reclaimable": null, "drive": "C:", "drive_free": 9126805504, "drive_total": 510622302208}
+ ]}

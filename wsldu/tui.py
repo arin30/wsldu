@@ -1,0 +1,563 @@
+"""Terminal UI (curses)."""
+import curses
+import os
+import threading
+import time
+
+from . import core
+from .core import human, fmt_project, Node
+from .i18n import _
+
+TABS = ["1 Explorer", "2 Big files", "3 Regenerable", "4 Docker", "5 Cleanup", "6 VHDX"]
+HELP = {
+    0: "↑↓ move  →/Enter open  ←/Backspace up  d delete  r rescan  ? help  q quit",
+    1: "↑↓ move  Enter go to folder  d delete  ? help  q quit",
+    2: "↑↓ move  Enter go to folder  d delete folder  ? help  q quit",
+    3: "↑↓ move  d delete item  p prune menu  r refresh  ? help  q quit",
+    4: "↑↓ move  Enter run cleanup  r measure again  ? help  q quit",
+    5: "c compact  s compact silently  t fstrim  i/u install/remove silent task  r refresh  q quit",
+}
+
+
+class App:
+    def __init__(self, scr, root):
+        self.scr = scr
+        self.scanner = core.Scanner(root).start()
+        self.docker = core.Docker()
+        self.docker.refresh_async()
+        self.tab = 0
+        self.cur = None
+        self.sel = {i: 0 for i in range(len(TABS))}
+        self.off = {i: 0 for i in range(len(TABS))}
+        from . import update
+        latest = update.notice()
+        self.msg = update.notice_text(latest) if latest else ""
+        self.cleanup = None
+        self.cleanup_measuring = False
+        self.win = None
+        self.win_loading = False
+        self.page = 10
+
+    # ---- plumbing
+    def color(self, n):
+        return curses.color_pair(n) if curses.has_colors() else 0
+
+    def put(self, y, x, s, attr=0):
+        h, w = self.scr.getmaxyx()
+        if 0 <= y < h and 0 <= x < w:
+            try:
+                self.scr.addnstr(y, x, s, w - x - (1 if y == h - 1 else 0), attr)
+            except curses.error:
+                pass
+
+    @staticmethod
+    def bar(frac, width):
+        frac = max(0.0, min(1.0, frac))
+        full = int(round(frac * width))
+        return "█" * full + "░" * (width - full)
+
+    def ask(self, prompt):
+        h, _w = self.scr.getmaxyx()
+        self.scr.move(h - 1, 0)
+        self.scr.clrtoeol()
+        self.put(h - 1, 0, prompt + " " + _("(y/N)") + " ", self.color(3) | curses.A_BOLD)
+        self.scr.nodelay(False)
+        k = self.scr.getch()
+        self.scr.nodelay(True)
+        return k in (ord("y"), ord("Y"), ord("o"), ord("O"))
+
+    def suspend(self, fn):
+        """Leave curses, run fn() in the plain terminal, wait for Enter, come back."""
+        curses.def_prog_mode()
+        curses.endwin()
+        try:
+            result = fn()
+        finally:
+            input("\n" + _("Press Enter to return to wsldu... "))
+            curses.reset_prog_mode()
+            self.scr.clear()
+        return result
+
+    def shell(self, cmd, root=False):
+        def go():
+            shown = cmd if not root or core.IS_ROOT else "sudo " + cmd
+            print(f"\n\033[1m$ {shown}\033[0m\n", flush=True)
+            rc, _out = core.run(cmd, root=root, interactive=True)
+            print(f"\n[{_('exit code')} {rc}]")
+            return rc
+        return self.suspend(go)
+
+    def delete(self, path):
+        if core.is_protected(path):
+            self.msg = _("Refused: {path} is a protected system path.", path=path)
+            return False
+        if not self.ask(_("Delete {path} PERMANENTLY?", path=path)):
+            return False
+        ok, msg = core.delete_path(path)
+        if not ok and not core.IS_ROOT and os.path.lexists(path):     # retry with an interactive sudo
+            ok, msg = self.suspend(lambda: core.delete_path(path, interactive=True))
+        if ok:
+            self.scanner.forget(path)
+        self.msg = msg
+        return ok
+
+    def list_nav(self, k, n, page):
+        s = self.sel[self.tab]
+        s += {curses.KEY_UP: -1, curses.KEY_DOWN: 1, curses.KEY_PPAGE: -page, curses.KEY_NPAGE: page,
+              ord("k"): -1, ord("j"): 1}.get(k, 0)
+        if k == curses.KEY_HOME:
+            s = 0
+        elif k == curses.KEY_END:
+            s = n - 1
+        self.sel[self.tab] = max(0, min(s, n - 1)) if n else 0
+
+    def draw_list(self, top, rows, render, bottom=2):
+        h, _w = self.scr.getmaxyx()
+        height = max(1, h - top - bottom)
+        s = self.sel[self.tab]
+        off = self.off[self.tab]
+        if s < off:
+            off = s
+        elif s >= off + height:
+            off = s - height + 1
+        self.off[self.tab] = off
+        for i in range(off, min(len(rows), off + height)):
+            render(i, rows[i], top + i - off, i == s)
+        return height
+
+    def header(self, y, text):
+        _h, w = self.scr.getmaxyx()
+        self.put(y, 0, text.ljust(w - 1), curses.A_BOLD | curses.A_REVERSE)
+
+    # ---- frame
+    def draw_frame(self):
+        h, _w = self.scr.getmaxyx()
+        x = 0
+        for i, t in enumerate(TABS):
+            label = _(t)
+            attr = self.color(1) | curses.A_BOLD if i == self.tab else curses.A_DIM
+            self.put(0, x, f" {label} ", attr)
+            x += len(label) + 3
+        sc = self.scanner
+        if sc.done:
+            status = _("{root}: {size} · {files} files · scanned in {secs}s", root=sc.root_path,
+                       size=human(sc.root.size), files=f"{sc.files:,}".replace(",", " "), secs=f"{sc.elapsed:.0f}")
+            if sc.errors and not core.IS_ROOT:
+                status += " · " + _("⚠ {n} unreadable → run with sudo", n=sc.errors)
+        else:
+            status = _("Scanning… {size} · {files} files · {path}", size=human(sc.bytes),
+                       files=f"{sc.files:,}".replace(",", " "), path=sc.current)
+        self.put(1, 0, status, self.color(4))
+        self.put(h - 1, 0, (self.msg + "   ") if self.msg else _(HELP[self.tab]),
+                 self.color(3) if self.msg else curses.A_DIM)
+
+    # ---- tab 1: explorer
+    def rows_explorer(self):
+        node = self.cur
+        rows = list(node.children)
+        if node.nsmall:
+            rows.append(("small", node.small, node.nsmall))
+        rows.sort(key=lambda r: r[1] if isinstance(r, tuple) else r.size, reverse=True)
+        return rows
+
+    def draw_explorer(self):
+        sc = self.scanner
+        if not sc.done:
+            self.put(3, 2, _("Scanning… (the other tabs are already usable)"))
+            return
+        if self.cur is None:
+            self.cur = sc.root
+        node = self.cur
+        _h, w = self.scr.getmaxyx()
+        self.header(2, f" {node.path()}  —  {human(node.size)}  " +
+                    _("({n} files)", n=f"{node.count:,}".replace(",", " ")))
+        rows = self.rows_explorer()
+        total = node.size or 1
+
+        def render(i, r, y, selected):
+            if isinstance(r, tuple):
+                size, name, cnt, is_dir, regen, err = r[1], _("[{n} small files < 1 MB]", n=r[2]), r[2], False, False, False
+            else:
+                size, name, cnt, is_dir = r.size, r.name + ("/" if r.is_dir else ""), r.count, r.is_dir
+                regen, err = r.regen, r.error
+            frac = size / total
+            line = f" {self.bar(frac, 20)} {frac * 100:5.1f}% {human(size):>10} {cnt:>9,} ".replace(",", " ")
+            attr = curses.A_REVERSE if selected else 0
+            self.put(y, 0, " " * (w - 1), attr)
+            self.put(y, 0, line, attr | (self.color(2) if frac > 0.1 else self.color(5)))
+            tag = (" ♻" if regen else "") + (" 🔒" if err else "")
+            self.put(y, len(line), name + tag,
+                     attr | (curses.A_BOLD | self.color(6) if is_dir else 0) | (self.color(3) if regen else 0))
+
+        self.page = self.draw_list(3, rows, render)
+        if not rows:
+            self.put(3, 2, _("(empty)"))
+
+    def key_explorer(self, k):
+        if not self.scanner.done:
+            return
+        rows = self.rows_explorer()
+        self.list_nav(k, len(rows), self.page)
+        r = rows[self.sel[0]] if rows else None
+        if k in (curses.KEY_RIGHT, 10, 13, ord("l")) and isinstance(r, Node) and r.is_dir:
+            self.go(r)
+        elif k in (curses.KEY_LEFT, curses.KEY_BACKSPACE, 127, 8, ord("h")) and self.cur.parent is not None:
+            prev = self.cur
+            self.cur = self.cur.parent
+            rows = self.rows_explorer()
+            self.sel[0] = rows.index(prev) if prev in rows else 0
+        elif k == ord("d") and isinstance(r, Node):
+            self.delete(r.path())
+
+    def go(self, node, select=None):
+        self.cur = node if node.is_dir else node.parent
+        self.tab = 0
+        rows = self.rows_explorer()
+        self.sel[0] = rows.index(select) if select in rows else 0
+        self.off[0] = 0
+
+    # ---- tab 2: big files
+    def draw_bigfiles(self):
+        sc = self.scanner
+        if not sc.done:
+            self.put(3, 2, _("Available once the scan is finished…"))
+            return
+        rows = sc.top_files
+        _h, w = self.scr.getmaxyx()
+        self.header(2, " " + _("{n} biggest files", n=len(rows)))
+
+        def render(i, r, y, selected):
+            attr = curses.A_REVERSE if selected else 0
+            self.put(y, 0, " " * (w - 1), attr)
+            self.put(y, 0, f" {human(r[0]):>10}  ", attr | self.color(2))
+            self.put(y, 13, r[1], attr)
+        self.page = self.draw_list(3, rows, render)
+
+    def key_bigfiles(self, k):
+        rows = self.scanner.top_files
+        self.list_nav(k, len(rows), self.page)
+        if not rows:
+            return
+        _size, path = rows[self.sel[1]]
+        if k in (10, 13):
+            parent = self.scanner.find(os.path.dirname(path))
+            self.go(parent, self.scanner.exact(path))
+        elif k == ord("d"):
+            self.delete(path)
+
+    # ---- tab 3: regenerable folders
+    def draw_regen(self):
+        sc = self.scanner
+        if not sc.done:
+            self.put(3, 2, _("Available once the scan is finished…"))
+            return
+        rows = sc.regen
+        _h, w = self.scr.getmaxyx()
+        self.header(2, " " + _("Regenerable folders (node_modules, .venv, target, __pycache__…): {n} · {size}",
+                               n=len(rows), size=human(sum(r.size for r in rows))))
+        now = time.time()
+
+        def render(i, r, y, selected):
+            attr = curses.A_REVERSE if selected else 0
+            age = int((now - r.mtime) / 86400) if r.mtime else 0
+            self.put(y, 0, " " * (w - 1), attr)
+            self.put(y, 0, f" {human(r.size):>10}  {age:>5} " + _("d") + "  ", attr | self.color(2))
+            self.put(y, 22, r.path(), attr)
+        self.page = self.draw_list(3, rows, render)
+
+    def key_regen(self, k):
+        rows = self.scanner.regen
+        self.list_nav(k, len(rows), self.page)
+        if not rows:
+            return
+        r = rows[self.sel[2]]
+        if k in (10, 13):
+            self.go(r.parent, r)
+        elif k == ord("d"):
+            self.delete(r.path())
+
+    # ---- tab 4: docker
+    def draw_docker(self):
+        d = self.docker
+        _h, w = self.scr.getmaxyx()
+        if not d.available:
+            self.put(3, 2, _("docker not found."))
+            return
+        if d.error:
+            self.put(3, 2, _("Docker error: {err}", err=d.error), self.color(3))
+            return
+        y = 2
+        self.header(y, f" {_('Type'):<15}{_('Total'):>6}{_('Active'):>8}{_('Size'):>12}{_('Reclaimable'):>14}")
+        for s in d.summary:
+            y += 1
+            self.put(y, 0, f" {_(s['type']):<15}{s['total']:>6}{s['active']:>8}{human(s['size']):>12}"
+                           f"{human(s['reclaimable']):>14}")
+            self.put(y, 58, self.bar(s["reclaimable"] / s["size"] if s["size"] else 0, 20), self.color(2))
+        y += 2
+        if d.loading and not d.items:
+            self.put(y, 2, _("Loading details (docker system df -v)…"))
+            return
+        self.header(y, f" {_('Size'):>10}  {_('Type'):<12}{_('Unused'):<10} {_('Name / info')}")
+
+        def render(i, it, yy, selected):
+            attr = curses.A_REVERSE if selected else 0
+            self.put(yy, 0, " " * (w - 1), attr)
+            self.put(yy, 0, f" {human(it['size']):>10}  {_(core.DOCKER_KINDS[it['kind']]):<12}"
+                            f"{_('yes') if it['unused'] else '':<10} ",
+                     attr | (self.color(3) if it["unused"] else 0))
+            proj = f"  [{fmt_project(it['project'])}]" if it.get("project") else ""
+            self.put(yy, 36, f"{it['label']}{proj}  · {it['info']}", attr)
+        self.page = self.draw_list(y + 1, d.items, render)
+
+    def key_docker(self, k):
+        d = self.docker
+        self.list_nav(k, len(d.items), self.page)
+        if k == ord("r"):
+            d.refresh_async()
+            self.cleanup = None
+        elif k == ord("d") and d.items:
+            it = d.items[self.sel[3]]
+            cmd = d.delete_cmd(it["kind"], it["id"])
+            if self.ask(_("Run « {cmd} »?", cmd=cmd)):
+                self.shell(cmd)
+                d.refresh_async()
+                self.cleanup = None
+        elif k == ord("p"):
+            self.tab = 4
+
+    # ---- tab 5: cleanup
+    def ensure_cleanup(self):
+        d = self.docker
+        if self.cleanup is None and (d.loaded or not d.available or d.error or not d.loading):
+            self.cleanup = core.cleanup_items(d)
+            self.cleanup_measuring = True
+            core.measure_cleanup(self.cleanup, lambda: setattr(self, "cleanup_measuring", False))
+
+    def draw_cleanup(self):
+        self.ensure_cleanup()
+        _h, w = self.scr.getmaxyx()
+        if self.cleanup is None:
+            self.put(3, 2, _("Waiting for Docker information…"))
+            return
+        rows = self.cleanup
+        tot = sum(r.get("size") or 0 for r in rows if r.get("cmd") and not r.get("info_only"))
+        head = " " + _("Suggested cleanups — ~{size} reclaimable", size=human(tot))
+        if self.cleanup_measuring:
+            head += " " + _("(measuring…)")
+        self.header(2, head)
+
+        def render(i, it, y, selected):
+            attr = curses.A_REVERSE if selected else 0
+            size = it.get("size")
+            sz = human(size) if size is not None else ("…" if self.cleanup_measuring and it.get("measure") else "—")
+            self.put(y, 0, " " * (w - 1), attr)
+            self.put(y, 0, f" {sz:>10}  ", attr | self.color(2))
+            self.put(y, 13, _(it["label"]) + ("  [sudo]" if it.get("root") and not core.IS_ROOT else ""), attr)
+        height = self.draw_list(3, rows, render, bottom=4)
+        self.page = height
+        if rows:
+            it = rows[self.sel[4]]
+            h, _w = self.scr.getmaxyx()
+            self.put(h - 3, 1, ("$ " + it["cmd"]) if it.get("cmd") else _("(no command — Enter opens the explorer)"),
+                     self.color(4))
+            if it.get("warn"):
+                self.put(h - 2, 1, "⚠ " + _(it["warn"]), self.color(3))
+
+    def key_cleanup(self, k):
+        rows = self.cleanup or []
+        self.list_nav(k, len(rows), self.page)
+        if k == ord("r"):
+            self.cleanup = None
+            return
+        if k not in (10, 13) or not rows:
+            return
+        it = rows[self.sel[4]]
+        if not it.get("cmd"):
+            if self.scanner.done:
+                p = next((p for p in it.get("paths", []) if os.path.exists(p)), None)
+                if p:
+                    self.go(self.scanner.find(p))
+            return
+        if self.ask(_("Run: {cmd}?", cmd=it["cmd"][:80])):
+            self.suspend(lambda: self._run_cleanup(it))
+            if it["cmd"].startswith("docker"):
+                self.docker.refresh_async()
+
+    @staticmethod
+    def _run_cleanup(it):
+        print(f"\n\033[1m$ {it['cmd']}\033[0m\n", flush=True)
+        rc, _out = core.run_cleanup(it, interactive=True)
+        print(f"\n[{_('exit code')} {rc}]")
+
+    # ---- tab 6: VHDX
+    def load_windows(self):
+        if self.win is None and not self.win_loading:
+            self.win_loading = True
+
+            def load():
+                self.win = core.windows_info()
+                self.win_loading = False
+            threading.Thread(target=load, daemon=True).start()
+
+    def draw_vhdx(self):
+        self.load_windows()
+        _h, w = self.scr.getmaxyx()
+        y = 2
+        self.header(y, " " + _("WSL virtual disks (Windows side)"))
+        if self.win is None:
+            self.put(y + 2, 2, _("Asking Windows…"))
+            return
+        info = self.win
+        if info.get("error"):
+            self.put(y + 2, 2, info["error"], self.color(3))
+            return
+        y += 1
+        for d in info["disks"]:
+            y += 1
+            line = f" {human(d['size']):>10}  {d['name']:<30} {d['win']}"
+            self.put(y, 0, line, curses.A_BOLD if d["current"] else 0)
+            if d["current"]:
+                y += 1
+                self.put(y, 14, _("↳ used inside Linux: {used} → ~{rec} reclaimable by compaction",
+                                  used=human(d["used"]), rec=human(d["reclaimable"])), self.color(2) | curses.A_BOLD)
+        drives = {d["drive"]: d for d in info["disks"] if d.get("drive_free") is not None}
+        y += 1
+        for drive, d in sorted(drives.items()):
+            y += 1
+            pct = d["drive_free"] / d["drive_total"] * 100 if d["drive_total"] else 100
+            self.put(y, 1, _("{drive}\\ free: {free} / {total} ({pct:.1f} %)", drive=drive, free=human(d["drive_free"]),
+                             total=human(d["drive_total"]), pct=pct),
+                     self.color(3) | curses.A_BOLD if pct < 10 else 0)
+        last = info.get("last")
+        if last:
+            y += 1
+            self.put(y, 1, _("Last compaction: {date} ({rec} reclaimed)",
+                             date=str(last.get("date", "?"))[:16].replace("T", " "), rec=human(last.get("reclaimed"))))
+        y += 1
+        task = _("installed") if info.get("task") else _("not installed")
+        if info.get("task_outdated"):
+            task = _("installed but outdated (press i to update)")
+        y += 1
+        self.put(y, 1, _("Method: {m} · silent task: {t}", m="Optimize-VHD" if info.get("hyperv") else "diskpart",
+                         t=task), curses.A_DIM)
+        text = [
+            "",
+            _("Why doesn't the .vhdx shrink?"),
+            "  " + _("Deleting files in WSL frees space INSIDE Linux, but the ext4.vhdx file on Windows"),
+            "  " + _("keeps its largest size. It must be compacted while WSL is stopped:"),
+            "",
+            "  " + _("1. Clean up here (tabs 2 to 5)."),
+            "  " + _("2. c: fstrim, then an Administrator PowerShell (UAC) asks for confirmation and compacts."),
+            "  " + _("   s: same thing silently (UAC only, hidden window, Windows notification at the end)."),
+            "  " + _("   i: install a scheduled task once → silent compaction without any prompt afterwards."),
+            "  " + _("Outside the UI: wsldu --compact [--yes]"),
+        ]
+        for t in text:
+            y += 1
+            self.put(y, 1, t, curses.A_BOLD if t and not t.startswith(" ") else 0)
+
+    def windows_action(self, label, fn):
+        def go():
+            print(label, flush=True)
+            ok, msg = fn()
+            print(("\033[32m" if ok else "\033[31m") + msg + "\033[0m")
+            return msg
+        self.msg = self.suspend(go).splitlines()[0]
+        self.win = None
+
+    def key_vhdx(self, k):
+        info = self.win
+        if k == ord("r"):
+            self.win = None
+        elif k == ord("t"):
+            self.suspend(lambda: print(core.fstrim()[1]))
+        elif not info or info.get("error"):
+            return
+        elif k in (ord("c"), ord("s")):
+            silent = k == ord("s")
+            if self.ask(_("Compact now? WSL will be stopped (this session too).")):
+                self.windows_action(_("fstrim + compaction…"), lambda: core.compact(info, silent=silent))
+        elif k == ord("i"):
+            if self.ask(_("Install the silent compaction task (one UAC prompt)?")):
+                self.windows_action(_("Installing the task…"), lambda: core.install_task(info))
+        elif k == ord("u") and info.get("task"):
+            if self.ask(_("Remove the silent compaction task?")):
+                self.windows_action(_("Removing the task…"), lambda: core.uninstall_task(info))
+
+    # ---- help
+    def draw_help(self):
+        lines = [
+            _("wsldu {v} — WSL disk space analyzer", v=core.__version__),
+            "",
+            _("1-6 / Tab    switch tab"),
+            _("↑↓ PgUp PgDn Home End (or j/k)   move"),
+            _("Enter / →    open folder · run cleanup"),
+            _("← / Backspace   parent folder"),
+            _("d            delete the selected item (asks first)"),
+            _("r            rescan / refresh"),
+            _("w            hint: `wsldu --web` opens the same tool in your browser"),
+            _("q / Esc      quit"),
+            "",
+            _("Press any key…"),
+        ]
+        h, w = self.scr.getmaxyx()
+        bw = min(w - 4, max(len(s) for s in lines) + 4)
+        top = max(1, (h - len(lines)) // 2 - 1)
+        left = max(0, (w - bw) // 2)
+        for i in range(len(lines) + 2):
+            self.put(top + i, left, " " * bw, self.color(1))
+        for i, s in enumerate(lines):
+            self.put(top + 1 + i, left + 2, s, self.color(1) | (curses.A_BOLD if i == 0 else 0))
+
+    # ---- main loop
+    def loop(self):
+        curses.curs_set(0)
+        self.scr.nodelay(True)
+        self.scr.timeout(250)
+        if curses.has_colors():
+            curses.use_default_colors()
+            for i, (fg, bg) in enumerate([(curses.COLOR_BLACK, curses.COLOR_CYAN), (curses.COLOR_GREEN, -1),
+                                          (curses.COLOR_YELLOW, -1), (curses.COLOR_CYAN, -1),
+                                          (curses.COLOR_BLUE, -1), (curses.COLOR_BLUE, -1)], 1):
+                curses.init_pair(i, fg, bg)
+        draws = [self.draw_explorer, self.draw_bigfiles, self.draw_regen,
+                 self.draw_docker, self.draw_cleanup, self.draw_vhdx]
+        keys = [self.key_explorer, self.key_bigfiles, self.key_regen,
+                self.key_docker, self.key_cleanup, self.key_vhdx]
+        show_help = False
+        while True:
+            self.scr.erase()
+            draws[self.tab]()
+            self.draw_frame()
+            if show_help:
+                self.draw_help()
+            self.scr.refresh()
+            k = self.scr.getch()
+            if k == -1:
+                continue
+            if show_help:
+                show_help = False
+                continue
+            if k != curses.KEY_RESIZE:
+                self.msg = ""
+            if k in (ord("q"), 27):
+                return
+            if k == ord("?"):
+                show_help = True
+            elif ord("1") <= k <= ord("6"):
+                self.tab = k - ord("1")
+            elif k == 9:
+                self.tab = (self.tab + 1) % len(TABS)
+            elif k == curses.KEY_BTAB:
+                self.tab = (self.tab - 1) % len(TABS)
+            elif k == ord("r") and self.tab in (0, 1, 2):
+                if self.scanner.done:
+                    self.scanner = core.Scanner(self.scanner.root_path).start()
+                    self.cur = None
+            else:
+                keys[self.tab](k)
+
+
+def run(root):
+    os.environ.setdefault("ESCDELAY", "25")
+    curses.wrapper(lambda scr: App(scr, root).loop())
