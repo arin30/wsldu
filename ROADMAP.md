@@ -6,9 +6,9 @@ an issue: comment there to discuss it or to take it. Newcomers can start with th
 
 ## 1.4 - Reliability
 
-Make the core promise solid: compaction verified on real machines, and easy to diagnose.
+More feedback before and after compaction, results across Windows setups, and easier diagnostics.
 
-- [ ] [#1](https://github.com/koffijoel/wsldu/issues/1) **Verify compaction end to end on real machines**: highest priority
+- [ ] [#1](https://github.com/koffijoel/wsldu/issues/1) **Compaction compatibility matrix**: results by Windows edition, with and without Docker Desktop
 - [ ] [#2](https://github.com/koffijoel/wsldu/issues/2) **Add `wsldu --doctor`**: checks the setup, output to paste in an issue
 - [ ] [#3](https://github.com/koffijoel/wsldu/issues/3) **Add `--compact --dry-run`**: shows disks, estimated gain and what will stop
 - [ ] [#4](https://github.com/koffijoel/wsldu/issues/4) **Close user locale files after reading them**: small resource leak
