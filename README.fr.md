@@ -292,7 +292,8 @@ le compactage est inutile.
 
 ## Contribuer
 
-Les issues et pull requests sont bienvenues. wsldu n'a aucune dépendance et doit le rester.
+Les issues et pull requests sont bienvenues : voir la [roadmap](ROADMAP.md) (en anglais) et les
+[good first issues](https://github.com/koffijoel/wsldu/issues?q=is%3Aopen+label%3A%22good+first+issue%22). wsldu n'a aucune dépendance et doit le rester.
 
 ```sh
 python3 -m unittest discover -s tests   # tests

@@ -264,7 +264,8 @@ not needed.
 
 ## Contributing
 
-Issues and pull requests are welcome. wsldu has no dependencies and must stay that way.
+Issues and pull requests are welcome: see the [roadmap](ROADMAP.md) and the
+[good first issues](https://github.com/koffijoel/wsldu/issues?q=is%3Aopen+label%3A%22good+first+issue%22). wsldu has no dependencies and must stay that way.
 
 ```sh
 python3 -m unittest discover -s tests   # tests
