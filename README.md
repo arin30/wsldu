@@ -142,7 +142,7 @@ What happens:
 6. The result is written to `%LOCALAPPDATA%\wsldu\last-compact.json`, and wsldu shows it the next time it runs.
 
 > **WSL is stopped during compaction**: every terminal, editor session and container. Save your
-> work first.
+> work first, and back up important data: the virtual disk files are modified.
 
 ### Fully silent mode (no prompt at all)
 
@@ -241,8 +241,9 @@ All tabs except the explorer work while the scan runs.
 ## FAQ
 
 **Why not `wsl --manage <distro> --set-sparse true`?** Sparse VHDs shrink automatically, but
-Microsoft documents corruption risks and the setting is not the default. Manual compaction is
-safe and predictable.
+Microsoft documents corruption risks and the setting is not the default. Manual compaction
+uses Microsoft's own tools (`Optimize-VHD` or `diskpart`), and you choose when it runs. Back up
+important data first.
 
 **Windows Home?** Supported: wsldu uses `diskpart` when `Optimize-VHD` (Hyper-V) is not available.
 

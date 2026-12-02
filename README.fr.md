@@ -161,7 +161,8 @@ Ce qui se passe :
    lancement suivant.
 
 > **WSL est arrêté pendant le compactage**, avec tous les terminaux, éditeurs et conteneurs.
-> Enregistre ton travail avant.
+> Enregistre ton travail avant, et sauvegarde tes données importantes : les fichiers des disques
+> virtuels sont modifiés.
 
 ### Mode totalement silencieux (aucune invite)
 
@@ -269,7 +270,8 @@ Tous les onglets sauf l'explorateur sont utilisables pendant l'analyse.
 
 **Pourquoi pas `wsl --manage <distro> --set-sparse true` ?** Les VHD « sparse » rétrécissent tout
 seuls, mais Microsoft documente des risques de corruption et ce réglage n'est pas activé par défaut.
-Le compactage manuel est sûr et prévisible.
+Le compactage manuel utilise les outils de Microsoft (`Optimize-VHD` ou `diskpart`), et c'est toi qui
+choisis quand le lancer. Sauvegarde d'abord tes données importantes.
 
 **Windows Famille ?** C'est supporté : wsldu utilise `diskpart` quand `Optimize-VHD` (Hyper-V) n'est
 pas disponible.
