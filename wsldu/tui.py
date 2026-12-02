@@ -10,9 +10,9 @@ from .i18n import _
 
 TABS = ["1 Explorer", "2 Big files", "3 Regenerable", "4 Docker", "5 Cleanup", "6 VHDX"]
 HELP = {
-    0: "↑↓ move  →/Enter open  ←/Backspace up  d delete  r rescan  w web UI  ? help  q quit",
-    1: "↑↓ move  Enter go to folder  d delete  ? help  q quit",
-    2: "↑↓ move  Enter go to folder  d delete folder  ? help  q quit",
+    0: "↑↓ move  →/Enter open  ←/Backspace up  space mark  d delete  r rescan  w web UI  ? help  q quit",
+    1: "↑↓ move  Enter go to folder  space mark  d delete  ? help  q quit",
+    2: "↑↓ move  Enter go to folder  space mark  d delete folder  ? help  q quit",
     3: "↑↓ move  d delete item  p prune menu  r refresh  ? help  q quit",
     4: "↑↓ move  Enter run cleanup  r measure again  ? help  q quit",
     5: "c compact  s compact silently  t fstrim  i/u install/remove silent task  r refresh  q quit",
@@ -32,6 +32,7 @@ class App:
         from . import update
         latest = update.notice()
         self.msg = update.notice_text(latest) if latest else ""
+        self.marked = {}            # path -> size: multi-selection (space), deleted together with d
         self.cleanup = None
         self.cleanup_measuring = False
         self.win = None
@@ -101,6 +102,44 @@ class App:
         self.msg = msg
         return ok
 
+    def toggle_mark(self, path, size):
+        if path in self.marked:
+            del self.marked[path]
+        else:
+            self.marked[path] = size
+        self.list_nav(curses.KEY_DOWN, 10 ** 9, 1)       # move to the next row, like most file managers
+
+    def mark_char(self, path):
+        return "●" if path in self.marked else " "
+
+    def delete_or_batch(self, path):
+        """d: delete the marked items if any, else the current one."""
+        if not self.marked:
+            return self.delete(path)
+        paths = sorted(self.marked)
+        total = sum(self.marked.values())
+        if not self.ask(_("Delete {n} marked item(s) PERMANENTLY ({size})?", n=len(paths), size=human(total))):
+            return False
+        failed, freed = [], 0
+        for p in paths:
+            if core.is_protected(p):
+                failed.append(p)
+                continue
+            if not os.path.lexists(p):                  # its parent was in the batch
+                self.scanner.forget(p)
+                continue
+            ok, _msg = core.delete_path(p)
+            if ok:
+                freed += self.marked[p]
+                self.scanner.forget(p)
+            else:
+                failed.append(p)
+        self.marked = {p: self.marked[p] for p in failed}
+        self.msg = _("{n} deleted · {size} freed", n=len(paths) - len(failed), size=human(freed))
+        if failed:
+            self.msg += " · " + _("{n} failed (still marked)", n=len(failed))
+        return not failed
+
     def list_nav(self, k, n, page):
         s = self.sel[self.tab]
         s += {curses.KEY_UP: -1, curses.KEY_DOWN: 1, curses.KEY_PPAGE: -page, curses.KEY_NPAGE: page,
@@ -148,8 +187,12 @@ class App:
             status = _("Scanning… {size} · {files} files · {path}", size=human(sc.bytes),
                        files=f"{sc.files:,}".replace(",", " "), path=sc.current)
         self.put(1, 0, status, self.color(4))
-        self.put(h - 1, 0, (self.msg + "   ") if self.msg else _(HELP[self.tab]),
-                 self.color(3) if self.msg else curses.A_DIM)
+        footer = _(HELP[self.tab])
+        if self.marked and self.tab in (0, 1, 2) and not self.msg:
+            footer = _("{n} marked · {size}  —  d delete marked  x clear marks  space mark/unmark",
+                       n=len(self.marked), size=human(sum(self.marked.values())))
+        self.put(h - 1, 0, (self.msg + "   ") if self.msg else footer,
+                 self.color(3) if self.msg or (self.marked and self.tab in (0, 1, 2)) else curses.A_DIM)
 
     # ---- tab 1: explorer
     def rows_explorer(self):
@@ -181,7 +224,8 @@ class App:
                 size, name, cnt, is_dir = r.size, r.name + ("/" if r.is_dir else ""), r.count, r.is_dir
                 regen, err = r.regen, r.error
             frac = size / total
-            line = f" {self.bar(frac, 20)} {frac * 100:5.1f}% {human(size):>10} {cnt:>9,} ".replace(",", " ")
+            mark = self.mark_char(r.path()) if isinstance(r, Node) else " "
+            line = f"{mark}{self.bar(frac, 20)} {frac * 100:5.1f}% {human(size):>10} {cnt:>9,} ".replace(",", " ")
             attr = curses.A_REVERSE if selected else 0
             self.put(y, 0, " " * (w - 1), attr)
             self.put(y, 0, line, attr | (self.color(2) if frac > 0.1 else self.color(5)))
@@ -206,8 +250,10 @@ class App:
             self.cur = self.cur.parent
             rows = self.rows_explorer()
             self.sel[0] = rows.index(prev) if prev in rows else 0
-        elif k == ord("d") and isinstance(r, Node):
-            self.delete(r.path())
+        elif k == ord(" ") and isinstance(r, Node):
+            self.toggle_mark(r.path(), r.size)
+        elif k == ord("d") and (isinstance(r, Node) or self.marked):
+            self.delete_or_batch(r.path() if isinstance(r, Node) else None)
 
     def go(self, node, select=None):
         self.cur = node if node.is_dir else node.parent
@@ -229,7 +275,7 @@ class App:
         def render(i, r, y, selected):
             attr = curses.A_REVERSE if selected else 0
             self.put(y, 0, " " * (w - 1), attr)
-            self.put(y, 0, f" {human(r[0]):>10}  ", attr | self.color(2))
+            self.put(y, 0, f"{self.mark_char(r[1])}{human(r[0]):>10}  ", attr | self.color(2))
             self.put(y, 13, r[1], attr)
         self.page = self.draw_list(3, rows, render)
 
@@ -242,8 +288,10 @@ class App:
         if k in (10, 13):
             parent = self.scanner.find(os.path.dirname(path))
             self.go(parent, self.scanner.exact(path))
+        elif k == ord(" "):
+            self.toggle_mark(path, _size)
         elif k == ord("d"):
-            self.delete(path)
+            self.delete_or_batch(path)
 
     # ---- tab 3: regenerable folders
     def draw_regen(self):
@@ -261,7 +309,7 @@ class App:
             attr = curses.A_REVERSE if selected else 0
             age = int((now - r.mtime) / 86400) if r.mtime else 0
             self.put(y, 0, " " * (w - 1), attr)
-            self.put(y, 0, f" {human(r.size):>10}  {age:>5} " + _("d") + "  ", attr | self.color(2))
+            self.put(y, 0, f"{self.mark_char(r.path())}{human(r.size):>10}  {age:>5} " + _("d") + "  ", attr | self.color(2))
             self.put(y, 22, r.path(), attr)
         self.page = self.draw_list(3, rows, render)
 
@@ -273,8 +321,10 @@ class App:
         r = rows[self.sel[2]]
         if k in (10, 13):
             self.go(r.parent, r)
+        elif k == ord(" "):
+            self.toggle_mark(r.path(), r.size)
         elif k == ord("d"):
-            self.delete(r.path())
+            self.delete_or_batch(r.path())
 
     # ---- tab 4: docker
     def draw_docker(self):
@@ -494,6 +544,7 @@ class App:
             _("Enter / →    open folder · run cleanup"),
             _("← / Backspace   parent folder"),
             _("d            delete the selected item (asks first)"),
+            _("space        mark / unmark (multi-selection) · d deletes all marked · x clears"),
             _("r            rescan / refresh"),
             _("w            open the same tool in your browser"),
             _("q / Esc      quit"),
@@ -544,6 +595,11 @@ class App:
                 return
             if k == ord("?"):
                 show_help = True
+            elif k == ord("x") and self.tab in (0, 1, 2):
+                self.marked = {}
+            elif k == ord("w"):
+                from . import web
+                self.suspend(lambda: web.serve(self.scanner.root_path))
             elif ord("1") <= k <= ord("6"):
                 self.tab = k - ord("1")
             elif k == 9:
@@ -554,6 +610,7 @@ class App:
                 if self.scanner.done:
                     self.scanner = core.Scanner(self.scanner.root_path).start()
                     self.cur = None
+                    self.marked = {}
             else:
                 keys[self.tab](k)
 

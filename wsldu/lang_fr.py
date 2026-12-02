@@ -10,12 +10,12 @@ FR = {
     "4 Docker": "4 Docker",
     "5 Cleanup": "5 Nettoyage",
     "6 VHDX": "6 VHDX",
-    "↑↓ move  →/Enter open  ←/Backspace up  d delete  r rescan  w web UI  ? help  q quit":
-        "↑↓ naviguer  →/Entrée ouvrir  ←/Retour remonter  d supprimer  r rescanner  w web  ? aide  q quitter",
-    "↑↓ move  Enter go to folder  d delete  ? help  q quit":
-        "↑↓ naviguer  Entrée aller au dossier  d supprimer  ? aide  q quitter",
-    "↑↓ move  Enter go to folder  d delete folder  ? help  q quit":
-        "↑↓ naviguer  Entrée aller au dossier  d supprimer le dossier  ? aide  q quitter",
+    "↑↓ move  →/Enter open  ←/Backspace up  space mark  d delete  r rescan  w web UI  ? help  q quit":
+        "↑↓ naviguer  →/Entrée ouvrir  ←/Retour remonter  espace marquer  d supprimer  r rescanner  w web  ? aide  q quitter",
+    "↑↓ move  Enter go to folder  space mark  d delete  ? help  q quit":
+        "↑↓ naviguer  Entrée aller au dossier  espace marquer  d supprimer  ? aide  q quitter",
+    "↑↓ move  Enter go to folder  space mark  d delete folder  ? help  q quit":
+        "↑↓ naviguer  Entrée aller au dossier  espace marquer  d supprimer le dossier  ? aide  q quitter",
     "↑↓ move  d delete item  p prune menu  r refresh  ? help  q quit":
         "↑↓ naviguer  d supprimer l'élément  p menu nettoyage  r rafraîchir  ? aide  q quitter",
     "↑↓ move  Enter run cleanup  r measure again  ? help  q quit":
@@ -415,4 +415,20 @@ FR = {
     "{n} selected · {size}": "{n} sélectionné(s) · {size}",
     "{path} is not a wsldu plan (expected \"wsldu_plan\": 1 and an \"items\" list).":
         "{path} n'est pas un plan wsldu (attendu : \"wsldu_plan\": 1 et une liste \"items\").",
+
+    # ---- multi-selection
+    "Clear selection": "Vider la sélection",
+    "Delete selected": "Supprimer la sélection",
+    "Delete {n} item(s) permanently?": "Supprimer définitivement {n} élément(s) ?",
+    "Invalid selection.": "Sélection invalide.",
+    "Some items could not be deleted": "Certains éléments n'ont pas pu être supprimés",
+    "Tip: shift+click selects a range; the selection is kept when you change folder.":
+        "Astuce : Maj+clic sélectionne une plage ; la sélection est conservée quand tu changes de dossier.",
+    "{n} deleted · {size} freed": "{n} supprimé(s) · {size} libérés",
+    "Delete {n} marked item(s) PERMANENTLY ({size})?": "Supprimer DÉFINITIVEMENT {n} élément(s) marqué(s) ({size}) ?",
+    "{n} failed (still marked)": "{n} en échec (toujours marqués)",
+    "{n} marked · {size}  —  d delete marked  x clear marks  space mark/unmark":
+        "{n} marqué(s) · {size}  —  d supprimer les marqués  x effacer les marques  espace marquer/démarquer",
+    "space        mark / unmark (multi-selection) · d deletes all marked · x clears":
+        "espace       marquer / démarquer (sélection multiple) · d supprime tous les marqués · x efface",
 }

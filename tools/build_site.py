@@ -233,7 +233,7 @@ def page(lang):
   <h2>{e(t["safe_h"])}</h2><ul class="checks">{safe}</ul>
 </div></section>
 </main>
-<footer><div class="wrap foot">{LOGO}<p>{e(t["foot"])}</p><a href="{REPO}">GitHub</a><a href="{REPO}/releases">Releases</a>
+<footer><div class="wrap foot">{LOGO}<p>{e(t["foot"])}</p><a href="{REPO}">GitHub</a><a href="{REPO}/releases">Releases</a><a href="https://www.patreon.com/koffijoel">Patreon</a>
 <a href="{t["other_href"]}">{e(t["other"])}</a></div></footer>
 <script>
 document.querySelectorAll(".copy").forEach(function (b) {{

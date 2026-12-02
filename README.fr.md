@@ -6,7 +6,7 @@
 
 Interface terminal · interface web locale · Docker · compactage du VHDX en un clic · compatible agents IA · zéro dépendance
 
-[Site](https://koffijoel.github.io/wsldu/fr/) · [Installation](#installation) · [Utilisation](#utilisation) · [Compactage](#rendre-lespace-à-windows) · [Mode IA](#mode-ia--lagent-propose-tu-décides) · [English](README.md)
+[Site](https://koffijoel.github.io/wsldu/fr/) · [Installation](#installation) · [Utilisation](#utilisation) · [Compactage](#rendre-lespace-à-windows) · [Mode IA](#mode-ia--lagent-propose-tu-décides) · [Soutenir](https://www.patreon.com/koffijoel) · [English](README.md)
 
 <img src="docs/img/fr-disks.png" alt="Interface web de wsldu : onglet disques virtuels" width="860">
 
@@ -42,6 +42,7 @@ faire.
 |---|---|
 | **Explorateur** | Arborescence des tailles façon WinDirStat. Ne déborde pas sur `/mnt/c`, gère les liens physiques et les montages liés. |
 | **Gros fichiers** | Les 300 plus gros fichiers, à ouvrir ou supprimer en une touche ou un clic. |
+| **Sélection multiple** | Coche (ou Maj+clic) autant de fichiers, dossiers ou objets Docker que tu veux, même dans des dossiers différents, et supprime-les en une fois. Dans le terminal : `espace` pour marquer, `d` pour supprimer. |
 | **Régénérables** | `node_modules`, `.venv`, `target`, `__pycache__`, `.next`, `.gradle`… avec leur âge. Les noms ambigus sont vérifiés : `target` exige un `Cargo.toml` ou un `pom.xml`, `.venv` un `pyvenv.cfg`. |
 | **Docker** | Images, conteneurs, volumes et cache de build, **rattachés au dossier du projet** concerné (labels compose, montages, nom). |
 | **Nettoyage** | Environ 30 nettoyages en un clic, avec leur taille : apt, journald, pip, npm, yarn, pnpm, uv, cargo, go, maven, gradle, Playwright, HuggingFace, VS Code Server, prune Docker… Chacun affiche la commande exacte, et un avertissement quand c'est utile. |
@@ -71,8 +72,8 @@ Le script télécharge la dernière release (`wsldu.pyz`, somme sha256 vérifié
 <details><summary>Autres méthodes</summary>
 
 ```sh
-# pipx / pip
-pipx install git+https://github.com/koffijoel/wsldu
+# PyPI (pipx recommandé)
+pipx install wsldu
 
 # depuis un clone (mise à jour par git pull)
 git clone https://github.com/koffijoel/wsldu && ln -s "$PWD/wsldu/bin/wsldu" ~/.local/bin/wsldu
@@ -112,7 +113,9 @@ wsldu --compact       # rendre l'espace à Windows (voir plus bas)
 | `1` à `6` ou `Tab` | changer d'onglet |
 | flèches, `j` / `k` | se déplacer |
 | `Entrée` | ouvrir |
-| `d` | supprimer (toujours avec confirmation) |
+| `espace` | marquer (sélection multiple) |
+| `d` | supprimer l'élément courant ou les éléments marqués (toujours avec confirmation) |
+| `w` | ouvrir l'interface web |
 | `r` | rescanner |
 | `?` | aide |
 | `q` | quitter |
@@ -294,6 +297,11 @@ dans `wsldu/i18n.py`.
 Pour publier une version : incrémente `__version__` dans `wsldu/__init__.py` et ajoute une section
 au `CHANGELOG.md`. Une fois la modification arrivée sur `main`, la CI crée le tag et publie la
 release.
+
+## Soutenir
+
+wsldu est gratuit et le restera. S'il a sauvé ton disque (ou ton après-midi), tu peux soutenir mon travail sur
+**[Patreon](https://www.patreon.com/koffijoel)**. Les étoiles, issues et pull requests aident beaucoup aussi.
 
 ## Licence
 

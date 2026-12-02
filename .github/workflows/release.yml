@@ -7,6 +7,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+  id-token: write
 concurrency: release
 jobs:
   test:
@@ -14,6 +15,8 @@ jobs:
   release:
     needs: test
     runs-on: ubuntu-22.04
+    outputs:
+      created: ${{ steps.v.outputs.exists == 'false' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -37,3 +40,27 @@ jobs:
         run: |
           gh release create "v${{ steps.v.outputs.version }}" dist/wsldu.pyz dist/wsldu.pyz.sha256 \
             --title "wsldu ${{ steps.v.outputs.version }}" --notes-file dist/NOTES.md --target "$GITHUB_SHA"
+
+  # PyPI via Trusted Publishing (no token): pypi.org > Publishing > add a (pending) publisher
+  # owner koffijoel, repo wsldu, workflow release.yml, environment pypi. Then set the repository
+  # variable PYPI_PUBLISH=true. Run the workflow manually to publish the current version.
+  pypi:
+    needs: release
+    if: vars.PYPI_PUBLISH == 'true' && (needs.release.outputs.created == 'true' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-22.04
+    environment:
+      name: pypi
+      url: https://pypi.org/project/wsldu/
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build sdist and wheel
+        run: pip install build && python -m build
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          skip-existing: true

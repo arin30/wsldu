@@ -157,6 +157,8 @@ class State:
             if ok:
                 self.scanner.forget(path)
             return dict(ok=ok, message=msg)
+        if name == "batch":
+            return self._batch(body.get("items") or [])
         if name == "docker/delete":
             try:
                 cmd = core.Docker.delete_cmd(body.get("kind"), body.get("id"))
@@ -204,6 +206,49 @@ class State:
             self.win = None
             return dict(ok=ok, message=msg)
         return None
+
+
+    MAX_BATCH = 5000
+
+    def _batch(self, items):
+        """Delete many paths / Docker objects. Each item is checked exactly like a single deletion."""
+        if not isinstance(items, list) or len(items) > self.MAX_BATCH:
+            return dict(ok=False, message=_("Invalid selection."))
+        results, freed, docker_touched = [], 0, False
+        for raw in items:
+            raw = raw if isinstance(raw, dict) else {}
+            if raw.get("type") == "path":
+                path = os.path.abspath(str(raw.get("path") or ""))
+                key, label = "p:" + str(raw.get("path")), path
+                node = self.scanner.exact(path)
+                size = node.size if node is not None else 0
+                if not self.scanner.contains(path):
+                    ok, msg = False, _("Refused: {path} is outside the scanned folder.", path=path)
+                elif not os.path.lexists(path):          # already gone (e.g. its parent was in the batch)
+                    ok, msg, size = True, _("Already gone: {path}", path=path), 0
+                else:
+                    ok, msg = core.delete_path(path)
+                if ok:
+                    self.scanner.forget(path)
+            elif raw.get("type") == "docker":
+                kind, ident = raw.get("kind"), raw.get("id") or ""
+                key, label = f"d:{kind}:{ident}", f"{kind} {ident}"
+                match = next((d for d in self.docker.items if d["kind"] == kind and d["id"] == ident), None)
+                size = match["size"] if match else 0
+                try:
+                    rc, msg = core.run(core.Docker.delete_cmd(kind, ident), timeout=900)
+                    ok = rc == 0
+                except ValueError as ex:
+                    ok, msg = False, str(ex)
+                docker_touched = True
+            else:
+                key, label, ok, msg, size = "?", "?", False, _("unknown item type"), 0
+            freed += size if ok else 0
+            results.append(dict(key=key, label=label, ok=ok, message=(msg or "")[-2000:]))
+        if docker_touched:
+            self.docker.refresh_async()
+            self.cleanup = None
+        return dict(ok=all(r["ok"] for r in results), results=results, freed=freed)
 
 
 class Handler(BaseHTTPRequestHandler):

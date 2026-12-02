@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=64"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,7 +7,9 @@ name = "wsldu"
 dynamic = ["version"]
 description = "Find what fills your WSL disk, clean it up, and give the space back to Windows (compact ext4.vhdx)."
 readme = "README.md"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Koffi Joel" }]
 requires-python = ">=3.8"
 dependencies = []
 keywords = ["wsl", "wsl2", "vhdx", "disk-usage", "docker", "cleanup", "windows"]
@@ -23,11 +25,20 @@ classifiers = [
 [project.scripts]
 wsldu = "wsldu.cli:main"
 
+[project.urls]
+Homepage = "https://koffijoel.github.io/wsldu/"
+Source = "https://github.com/koffijoel/wsldu"
+Changelog = "https://github.com/koffijoel/wsldu/blob/main/CHANGELOG.md"
+Funding = "https://www.patreon.com/koffijoel"
+
+[tool.setuptools]
+packages = ["wsldu"]
+
 [tool.setuptools.dynamic]
 version = { attr = "wsldu.__version__" }
 
 [tool.setuptools.package-data]
-wsldu = ["static/*"]
+wsldu = ["static/*", "skill/*"]
 
 [tool.ruff]
 line-length = 150

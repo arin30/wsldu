@@ -3,6 +3,17 @@
 All notable changes to wsldu. Versions follow [semver](https://semver.org); every version bump
 merged into `main` is released automatically (see `.github/workflows/release.yml`).
 
+## [1.1.0] - 2026-12-02
+
+- **Multi-selection and batch deletion.** Web UI: checkboxes in Explorer, Big files, Regenerable and
+  Docker, shift+click for a range, "Select all", a floating bar with the total size and one
+  confirmation for the whole batch; the selection is kept across folders and tabs. Terminal UI:
+  `space` marks, `d` deletes everything marked, `x` clears the marks.
+- Terminal UI: the `w` key (open the web UI) announced in 1.0.1 now really works.
+- Web UI: fixed the double `/ /` at the start of the breadcrumb when browsing from `/`.
+- Published on PyPI (`pipx install wsldu`), released by CI through Trusted Publishing.
+- Support the project on Patreon (GitHub "Sponsor" button, README, website).
+
 ## [1.0.1] - 2026-12-02
 
 - Terminal UI: `w` opens the web UI on the same folder; quit it (button or Ctrl+C) to come back.

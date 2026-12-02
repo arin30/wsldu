@@ -6,7 +6,7 @@
 
 Terminal UI · local web UI · Docker aware · one-click VHDX compaction · AI-agent ready · zero dependencies
 
-[Website](https://koffijoel.github.io/wsldu/) · [Install](#install) · [Usage](#usage) · [Compaction](#giving-the-space-back-to-windows) · [AI mode](#ai-mode-the-agent-proposes-you-decide) · [Français](README.fr.md)
+[Website](https://koffijoel.github.io/wsldu/) · [Install](#install) · [Usage](#usage) · [Compaction](#giving-the-space-back-to-windows) · [AI mode](#ai-mode-the-agent-proposes-you-decide) · [Support](https://www.patreon.com/koffijoel) · [Français](README.fr.md)
 
 <img src="docs/img/en-disks.png" alt="wsldu web UI: virtual disks tab" width="860">
 
@@ -37,6 +37,7 @@ I did that by hand a few times, then wrote **wsldu** so that nobody has to again
 |---|---|
 | **Explorer** | WinDirStat-style size tree of any folder (does not cross into `/mnt/c`, handles hard links and bind mounts). |
 | **Big files** | The 300 biggest files, one key or click to open or delete. |
+| **Multi-select** | Tick (or shift+click) as many files, folders or Docker objects as you want, across folders, and delete them in one go. In the terminal: `space` to mark, `d` to delete. |
 | **Regenerable** | `node_modules`, `.venv`, `target`, `__pycache__`, `.next`, `.gradle`... with their age. Ambiguous names are verified (`target` needs a `Cargo.toml`/`pom.xml`, `.venv` a `pyvenv.cfg`). |
 | **Docker** | Images, containers, volumes and build cache, **mapped to the project folder** they belong to (compose labels, bind mounts, name guessing). |
 | **Cleanup** | ~30 one-click cleanups with their size: apt, journald, pip, npm, yarn, pnpm, uv, cargo, go, maven, gradle, Playwright, HuggingFace, VS Code Server, Docker prune... Each shows the exact command and a warning when it matters. |
@@ -63,8 +64,8 @@ This downloads the latest release (`wsldu.pyz`, sha256-checked) to `~/.local/bin
 <details><summary>Other ways</summary>
 
 ```sh
-# pipx / pip
-pipx install git+https://github.com/koffijoel/wsldu
+# PyPI (pipx recommended)
+pipx install wsldu
 
 # from a clone (updates with git pull)
 git clone https://github.com/koffijoel/wsldu && ln -s "$PWD/wsldu/bin/wsldu" ~/.local/bin/wsldu
@@ -99,8 +100,9 @@ wsldu --compact       # give the space back to Windows (see below)
 
 ### Terminal UI
 
-`1`-`6` or `Tab` switch tabs, arrows / `j` `k` move, `Enter` opens, `d` deletes (always asks
-first), `r` rescans, `?` shows help, `q` quits.
+`1`-`6` or `Tab` switch tabs, arrows / `j` `k` move, `Enter` opens, `space` marks (multi-select),
+`d` deletes the current or marked items (always asks first), `r` rescans, `w` opens the web UI,
+`?` shows help, `q` quits.
 
 ### Web UI
 
@@ -265,6 +267,11 @@ New language: copy `wsldu/lang_fr.py`, translate the values, and register it in 
 
 To release, bump `__version__` in `wsldu/__init__.py` and add a `CHANGELOG.md` section. CI tags
 and publishes the release when the change lands on `main`.
+
+## Support
+
+wsldu is free and will stay free. If it saved your disk (or your afternoon), you can support my work on
+**[Patreon](https://www.patreon.com/koffijoel)**. Stars, issues and pull requests help a lot too.
 
 ## License
 

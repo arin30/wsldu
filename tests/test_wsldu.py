@@ -181,6 +181,18 @@ class WebTest(unittest.TestCase):
         res = self.call("/api/delete", {"path": "/etc"})
         self.assertFalse(res["ok"])
 
+    def test_batch(self):
+        a, b = self.tmp + "/py/.venv", self.tmp + "/rust/target"
+        res = self.call("/api/batch", {"items": [
+            {"type": "path", "path": a}, {"type": "path", "path": b},
+            {"type": "path", "path": "/etc"}, {"type": "docker", "kind": "image", "id": "x; rm -rf /"},
+            {"type": "bogus"}]})
+        oks = [r["ok"] for r in res["results"]]
+        self.assertEqual(oks, [True, True, False, False, False])
+        self.assertFalse(os.path.exists(a) or os.path.exists(b))
+        self.assertGreater(res["freed"], 0)
+        self.assertEqual(res["results"][0]["key"], "p:" + a)
+
     def test_regen_and_big(self):
         self.assertTrue(self.call("/api/bigfiles")["items"])
         self.assertIn("items", self.call("/api/regen"))

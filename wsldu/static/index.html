@@ -59,10 +59,19 @@ nav .n { font-family: var(--mono); font-size: 11.5px; color: var(--muted); margi
 .row:last-child { border-bottom: 0; }
 .row:hover { background: color-mix(in srgb, var(--accent-soft) 45%, transparent); }
 .row.click { cursor: pointer; }
-.rows-explorer .row { grid-template-columns: 110px 52px 86px 78px minmax(0, 1fr) 34px; }
-.rows-simple .row { grid-template-columns: 86px minmax(0, 1fr) auto; }
-.rows-regen .row { grid-template-columns: 86px 70px minmax(0, 1fr) auto; }
-.rows-docker .row { grid-template-columns: 86px 96px minmax(0, 1fr) 34px; }
+.rows-explorer .row { grid-template-columns: 18px 110px 52px 86px 78px minmax(0, 1fr) 34px; }
+.rows-simple .row { grid-template-columns: 18px 86px minmax(0, 1fr) auto; }
+.rows-regen .row { grid-template-columns: 18px 86px 70px minmax(0, 1fr) auto; }
+.rows-docker .row { grid-template-columns: 18px 86px 96px minmax(0, 1fr) 34px; }
+input.sel, input.selall { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.selall-l { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); cursor: pointer; }
+.row.picked { background: color-mix(in srgb, var(--accent-soft) 70%, transparent); }
+#selbar { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 8; display: flex; align-items: center; gap: 10px;
+  background: var(--panel); border: 1px solid var(--accent); border-radius: 12px; padding: 8px 8px 8px 16px; box-shadow: 0 12px 40px rgba(0,0,0,.18);
+  max-width: calc(100vw - 24px); }
+#selbar[hidden] { display: none; }
+#selbar .selinfo { font-family: var(--mono); font-size: 13px; white-space: nowrap; }
+main { padding-bottom: 90px; }
 .rows-clean .row { grid-template-columns: 86px minmax(0, 1fr) auto; }
 .num { font-family: var(--mono); font-size: 12.5px; text-align: right; white-space: nowrap; }
 .dim { color: var(--muted); }
@@ -125,11 +134,13 @@ dialog .df { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 1
   .meter .v { font-size: 18px; }
   .toolbar { padding: 10px 12px; }
   .row { gap: 8px; padding: 6px 10px; }
-  .rows-simple .row, .rows-clean .row { grid-template-columns: 64px minmax(0, 1fr) auto; }
-  .rows-regen .row { grid-template-columns: 64px minmax(0, 1fr) auto; }
-  .rows-regen .row > :nth-child(2) { display: none; }
-  .rows-docker .row { grid-template-columns: 64px minmax(0, 1fr) 30px; }
-  .rows-docker .row > :nth-child(2) { display: none; }
+  .rows-clean .row { grid-template-columns: 64px minmax(0, 1fr) auto; }
+  .rows-simple .row { grid-template-columns: 18px 64px minmax(0, 1fr) auto; }
+  .rows-regen .row { grid-template-columns: 18px 64px minmax(0, 1fr) auto; }
+  .rows-regen .row > :nth-child(3) { display: none; }
+  .rows-docker .row { grid-template-columns: 18px 64px minmax(0, 1fr) 30px; }
+  .rows-docker .row > :nth-child(3) { display: none; }
+  #selbar { left: 12px; right: 12px; transform: none; flex-wrap: wrap; }
   .disk { grid-template-columns: minmax(0, 1fr); }
   .disk .ds { text-align: left; }
   .actions .btn { flex: 1 1 100%; }
@@ -137,8 +148,8 @@ dialog .df { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 1
 }
 @media (max-width: 820px) {
   .meters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .rows-explorer .row { grid-template-columns: 64px 74px minmax(0, 1fr) 30px; }
-  .rows-explorer .row > :nth-child(2), .rows-explorer .row > :nth-child(4) { display: none; }
+  .rows-explorer .row { grid-template-columns: 18px 64px 74px minmax(0, 1fr) 30px; }
+  .rows-explorer .row > :nth-child(3), .rows-explorer .row > :nth-child(5) { display: none; }
 }
 </style>
 </head>
@@ -161,6 +172,8 @@ dialog .df { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 1
   <section id="view"></section>
 </main>
 <dialog id="dlg"><div class="dh"></div><div class="db"></div><div class="df"></div></dialog>
+<div id="selbar" hidden role="region" aria-label="Selection"><span class="selinfo"></span>
+  <button class="btn" id="selclear"></button><button class="btn danger" id="seldel"></button></div>
 <div id="toast" role="status"></div>
 <script>
 /*__BOOT__*/
@@ -291,6 +304,58 @@ async function loadWindows(refresh) {
 const view = () => $("#view");
 const pending = (msg) => `<div class="panel"><div class="empty"><span class="spin"></span>${esc(msg)}</div></div>`;
 
+// ---------------------------------------------------------------- multi-selection (kept across folders and tabs)
+const SEL = new Map();     // key -> {type: "path", path, size, label} | {type: "docker", kind, id, size, label}
+let lastClick = null;
+const selKey = (it) => it.type === "path" ? "p:" + it.path : "d:" + it.kind + ":" + it.id;
+const selBox = (it, i) => it ? `<input type="checkbox" class="sel" data-i="${i}" ${SEL.has(selKey(it)) ? "checked" : ""} aria-label="${esc(t("Select"))}">` : "<span></span>";
+const selAll = () => `<label class="selall-l"><input type="checkbox" class="selall"> ${esc(t("Select all"))}</label>`;
+
+function wireSel(items) {   // items[i] = selectable item for the checkbox data-i="i" (or null)
+  const boxes = [...view().querySelectorAll("input.sel")];
+  const mark = (b) => b.closest(".row") && b.closest(".row").classList.toggle("picked", b.checked);
+  const setBox = (b, on) => { const it = items[+b.dataset.i]; b.checked = on; on ? SEL.set(selKey(it), it) : SEL.delete(selKey(it)); mark(b); };
+  boxes.forEach((b) => { mark(b); b.onclick = (e) => {
+    e.stopPropagation();
+    const i = +b.dataset.i;
+    if (e.shiftKey && lastClick !== null) {           // shift+click: select the whole range
+      const lo = Math.min(lastClick, i), hi = Math.max(lastClick, i);
+      boxes.forEach((bb) => { const j = +bb.dataset.i; if (j >= lo && j <= hi) setBox(bb, b.checked); });
+    } else setBox(b, b.checked);
+    lastClick = i; syncAll(); renderSelBar();
+  }; });
+  const all = view().querySelector("input.selall");
+  const syncAll = () => { if (all) all.checked = boxes.length > 0 && boxes.every((b) => b.checked); };
+  if (all) all.onclick = () => { boxes.forEach((b) => setBox(b, all.checked)); renderSelBar(); };
+  syncAll(); lastClick = null;
+}
+
+function renderSelBar() {
+  const bar = $("#selbar");
+  bar.hidden = !SEL.size;
+  if (!SEL.size) return;
+  const size = [...SEL.values()].reduce((a, x) => a + (x.size || 0), 0);
+  bar.querySelector(".selinfo").textContent = t("{n} selected · {size}", { n: SEL.size, size: human(size) });
+}
+
+async function deleteSelected(btn) {
+  const items = [...SEL.values()];
+  const size = items.reduce((a, x) => a + (x.size || 0), 0);
+  const list = items.map((x) => `${human(x.size).padStart(10)}  ${x.label}`).join("\n");
+  if (!await confirmBox(t("Delete {n} item(s) permanently?", { n: items.length }),
+    `<pre>${esc(list)}</pre><p>${esc(t("{size} will be freed. This cannot be undone.", { size: human(size) }))}</p>`, t("Delete"))) return;
+  await busy(btn, async () => {
+    const r = await api("/api/batch", { items: items.map((x) => ({ type: x.type, path: x.path, kind: x.kind, id: x.id })) });
+    if (r.message) return toast(r.message);
+    for (const x of r.results) if (x.ok) SEL.delete(x.key);
+    const failed = r.results.filter((x) => !x.ok);
+    toast(t("{n} deleted · {size} freed", { n: r.results.length - failed.length, size: human(r.freed) }));
+    if (failed.length) await dialog({ title: t("Some items could not be deleted"),
+      html: `<pre>${esc(failed.map((x) => x.label + "\n   " + x.message).join("\n"))}</pre>`, buttons: [{ label: t("Close"), value: true, cls: "primary" }] });
+  });
+  renderSelBar(); load();
+}
+
 async function deletePath(path, size) {
   const ok = await confirmBox(t("Delete permanently?"),
     `<p class="mono">${esc(path)}</p><p>${esc(t("{size} will be freed. This cannot be undone.", { size: human(size) }))}</p>`, t("Delete"));
@@ -309,18 +374,21 @@ async function viewExplorer() {
   const rows = d.children.slice();
   if (d.small.count) rows.push({ small: true, size: d.small.size, count: d.small.count });
   rows.sort((a, b) => b.size - a.size);
-  const crumbs = d.crumbs.map((c, i) => `<a data-path="${esc(c.path)}">${esc(i === 0 ? c.path : c.name)}</a>`).join('<span class="sep">/</span>');
+  const crumbs = d.crumbs.map((c, i) => (i > 0 && !d.crumbs[i - 1].path.endsWith("/") ? '<span class="sep">/</span>' : "")
+    + `<a data-path="${esc(c.path)}">${esc(i === 0 ? c.path : c.name)}</a>`).join("");
+  const sel = rows.map((r) => r.small ? null : { type: "path", path: r.path, size: r.size, label: r.path + (r.dir ? "/" : "") });
   view().innerHTML = `<div class="panel">
     <div class="toolbar"><div class="crumbs">${crumbs}</div><div class="spacer"></div>
       <span class="dim num">${esc(human(d.size))} · ${esc(t("{n} files", { n: fmtInt(d.count) }))}</span>
       <button class="btn" id="rescan">${esc(t("Rescan"))}</button></div>
+    <div class="toolbar">${selAll()}<span class="dim" style="font-size:12.5px">${esc(t("Tip: shift+click selects a range; the selection is kept when you change folder."))}</span></div>
     <div class="rows-explorer">${rows.map((r, i) => {
       const frac = r.size / total;
       const name = r.small ? `<span class="dim">${esc(t("[{n} small files < 1 MB]", { n: fmtInt(r.count) }))}</span>`
         : `<span class="name ${r.dir ? "dir" : ""}">${esc(r.name)}${r.dir ? "/" : ""}</span>` +
           (r.regen ? `<span class="tag regen">${esc(t("regenerable"))}</span>` : "") +
           (r.error ? `<span class="tag lock">${esc(t("unreadable"))}</span>` : "");
-      return `<div class="row ${r.dir ? "click" : ""}" data-i="${i}">
+      return `<div class="row ${r.dir ? "click" : ""}" data-i="${i}">${selBox(sel[i], i)}
         <div class="track"><div class="fill ${frac > 0.1 ? "big" : ""}" style="width:${Math.max(frac * 100, 0.5).toFixed(1)}%"></div></div>
         <div class="num dim">${(frac * 100).toFixed(1)}%</div><div class="num">${esc(human(r.size))}</div>
         <div class="num dim">${fmtInt(r.count)}</div><div class="name">${name}</div>
@@ -328,9 +396,10 @@ async function viewExplorer() {
     }).join("") || `<div class="empty">${esc(t("(empty)"))}</div>`}${d.hidden ? `<div class="note">${esc(t("{n} more entries not shown.", { n: d.hidden }))}</div>` : ""}</div></div>`;
   view().querySelectorAll(".crumbs a").forEach((a) => a.onclick = () => { cwd = a.dataset.path; load(); });
   view().querySelectorAll(".row.click").forEach((el) => el.onclick = (e) => {
-    if (e.target.closest("button")) return;
+    if (e.target.closest("button, input")) return;
     cwd = rows[el.dataset.i].path; load();
   });
+  wireSel(sel);
   view().querySelectorAll("[data-del]").forEach((b) => b.onclick = () => { const r = rows[b.dataset.del]; deletePath(r.path, r.size); });
   $("#rescan").onclick = async () => { await api("/api/rescan", { path: S ? S.root : undefined }); cwd = null; load(); };
 }
@@ -338,13 +407,16 @@ async function viewExplorer() {
 async function viewBig() {
   const d = await api("/api/bigfiles");
   if (d.pending) return view().innerHTML = pending(t("Available once the scan is finished…"));
-  view().innerHTML = `<div class="panel"><div class="toolbar"><span class="title">${esc(t("{n} biggest files", { n: d.items.length }))}</span></div>
-    <div class="rows-simple">${d.items.map((r, i) => `<div class="row"><div class="num">${esc(human(r.size))}</div>
+  const sel = d.items.map((r) => ({ type: "path", path: r.path, size: r.size, label: r.path }));
+  view().innerHTML = `<div class="panel"><div class="toolbar"><span class="title">${esc(t("{n} biggest files", { n: d.items.length }))}</span>
+    <div class="spacer"></div>${selAll()}</div>
+    <div class="rows-simple">${d.items.map((r, i) => `<div class="row">${selBox(sel[i], i)}<div class="num">${esc(human(r.size))}</div>
       <div class="name mono click" data-go="${i}" title="${esc(t("Open the folder"))}">${esc(r.path)}</div>
       <button class="icon" data-del="${i}" title="${esc(t("Delete"))}">${TRASH}</button></div>`).join("") || `<div class="empty">${esc(t("(empty)"))}</div>`}</div></div>`;
   view().querySelectorAll("[data-go]").forEach((el) => el.onclick = () => {
     const p = d.items[el.dataset.go].path; cwd = p.slice(0, p.lastIndexOf("/")) || "/"; tab = "explorer"; renderTabs(); load(); });
   view().querySelectorAll("[data-del]").forEach((b) => b.onclick = () => { const r = d.items[b.dataset.del]; deletePath(r.path, r.size); });
+  wireSel(sel);
 }
 
 async function viewRegen() {
@@ -352,13 +424,16 @@ async function viewRegen() {
   if (d.pending) return view().innerHTML = pending(t("Available once the scan is finished…"));
   const tot = d.items.reduce((a, r) => a + r.size, 0);
   const now = Date.now() / 1000;
+  const sel = d.items.map((r) => ({ type: "path", path: r.path, size: r.size, label: r.path + "/" }));
   view().innerHTML = `<div class="panel"><div class="toolbar"><span class="title">${esc(t("Regenerable folders"))}</span>
-    <span class="dim">${esc(t("{n} folders · {size} — node_modules, .venv, target, __pycache__… can be rebuilt with your package manager.", { n: d.items.length, size: human(tot) }))}</span></div>
-    <div class="rows-regen">${d.items.map((r, i) => `<div class="row"><div class="num">${esc(human(r.size))}</div>
+    <span class="dim">${esc(t("{n} folders · {size} — node_modules, .venv, target, __pycache__… can be rebuilt with your package manager.", { n: d.items.length, size: human(tot) }))}</span>
+    <div class="spacer"></div>${selAll()}</div>
+    <div class="rows-regen">${d.items.map((r, i) => `<div class="row">${selBox(sel[i], i)}<div class="num">${esc(human(r.size))}</div>
       <div class="num dim" title="${esc(t("last modified"))}">${esc(t("{n} d", { n: r.mtime ? Math.floor((now - r.mtime) / 86400) : "?" }))}</div>
       <div class="name mono">${esc(r.path)}</div>
       <button class="btn danger" data-del="${i}">${esc(t("Delete"))}</button></div>`).join("") || `<div class="empty">${esc(t("Nothing found."))}</div>`}</div></div>`;
   view().querySelectorAll("[data-del]").forEach((b) => b.onclick = () => { const r = d.items[b.dataset.del]; deletePath(r.path, r.size); });
+  wireSel(sel);
 }
 
 const KIND = { container: "container", image: "image", volume: "volume", "build-cache": "build cache" };
@@ -367,10 +442,11 @@ async function viewDocker() {
   if (!d.available) return view().innerHTML = `<div class="panel"><div class="empty">${esc(t("docker not found."))}</div></div>`;
   if (d.error) return view().innerHTML = `<div class="panel"><div class="warnbox">${esc(t("Docker error: {err}", { err: d.error }))}</div></div>`;
   if (d.loading && !d.items.length) return view().innerHTML = pending(t("Loading details (docker system df -v)…"));
+  const sel = d.items.map((it) => ({ type: "docker", kind: it.kind, id: it.id, size: it.size, label: `${t(KIND[it.kind])}  ${it.label}` }));
   view().innerHTML = `<div class="panel"><div class="toolbar"><span class="title">Docker</span>
       <span class="dim">${d.summary.map((s) => esc(`${t(s.type)} ${human(s.size)} (${t("{x} reclaimable", { x: human(s.reclaimable) })})`)).join(" · ")}</span>
-      <div class="spacer"></div><button class="btn" id="drefresh">${esc(t("Refresh"))}</button></div>
-    <div class="rows-docker">${d.items.map((it, i) => `<div class="row"><div class="num">${esc(human(it.size))}</div>
+      <div class="spacer"></div>${selAll()}<button class="btn" id="drefresh">${esc(t("Refresh"))}</button></div>
+    <div class="rows-docker">${d.items.map((it, i) => `<div class="row">${selBox(sel[i], i)}<div class="num">${esc(human(it.size))}</div>
       <div class="dim">${esc(t(KIND[it.kind]))}</div>
       <div style="min-width:0"><div class="name">${esc(it.label)}${it.unused ? `<span class="tag unused">${esc(t("unused"))}</span>` : ""}</div>
         <div class="sub">${esc(it.info)}${it.project_label ? " · " + esc(it.project_label) : ""}</div></div>
@@ -383,6 +459,7 @@ async function viewDocker() {
     await busy(b, async () => { const r = await api("/api/docker/delete", { kind: it.kind, id: it.id }); await outputBox(r); });
     load();
   });
+  wireSel(sel);
 }
 
 async function viewClean() {
@@ -521,6 +598,10 @@ document.documentElement.lang = B.lang;
 $("#lang").value = B.lang;
 $("#lang").onchange = async (e) => { await api("/api/lang", { lang: e.target.value }); location.reload(); };
 $("#quit").textContent = t("Quit");
+$("#selclear").textContent = t("Clear selection");
+$("#seldel").textContent = t("Delete selected");
+$("#selclear").onclick = () => { SEL.clear(); renderSelBar(); load(); };
+$("#seldel").onclick = (e) => deleteSelected(e.currentTarget);
 $("#quit").onclick = async () => {
   if (!await confirmBox(t("Stop wsldu?"), `<p>${esc(t("The web server will stop. Run wsldu --web to start it again."))}</p>`, t("Quit"), false)) return;
   await api("/api/quit", {}).catch(() => {});
