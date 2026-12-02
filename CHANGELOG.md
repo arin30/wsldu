@@ -3,6 +3,23 @@
 All notable changes to wsldu. Versions follow [semver](https://semver.org); every version bump
 merged into `main` is released automatically (see `.github/workflows/release.yml`).
 
+## [1.2.0] - 2026-12-02
+
+Design pass with the kewos-ui-craft method (unslop + Emil Kowalski's design-engineering bar).
+Direction: exact, reassuring, candid; world: storage instruments; signature: the hatched "air",
+the space Windows still pays for although Linux no longer uses it.
+
+- **Web UI**: the four equal counters become one "disk anatomy" bar (used by Linux / hatched air /
+  file size / free on C:), also shown on the current distro's disk card. No more red button on every
+  row (red only in confirmations and the selection bar), a line icon instead of ⚠, visible keyboard
+  focus, explorer rows reachable with Tab / arrows / Enter / Backspace, press feedback (scale 0.97),
+  hover only on devices that can hover, 44px touch targets on phones, cool graphite neutrals,
+  spacing on a 4px grid, short dialog entrance (none with reduced motion).
+- **Website**: the hero now draws ext4.vhdx as a block map, before and after compaction, with the
+  hatched air; quiet version line instead of a pill badge; headline weight 500; features as one list
+  next to a tabbed screenshot viewer instead of six equal cards and unreadable thumbnails; a real
+  menu button on phones; focus, press and hover rules; light and dark theme-color; skip link.
+
 ## [1.1.0] - 2026-12-02
 
 - **Multi-selection and batch deletion.** Web UI: checkboxes in Explorer, Big files, Regenerable and

@@ -296,11 +296,8 @@ FR = {
     "Virtual disks": "Disques virtuels",
     "Used inside Linux": "Utilisé dans Linux",
     "Virtual disk on Windows": "Disque virtuel sous Windows",
-    "Given back by compaction": "Rendu par le compactage",
-    "estimate": "estimation",
     "{drive} free": "{drive} libre",
     "Windows drive free": "Disque Windows libre",
-    "of {total}": "sur {total}",
     "Connection lost: wsldu is not running anymore.": "Connexion perdue : wsldu ne tourne plus.",
     "Cancel": "Annuler",
     "Confirm": "Confirmer",
@@ -402,7 +399,6 @@ FR = {
         "valider un plan de nettoyage (écrit par un agent IA par exemple) élément par élément",
     "skipped: {problem}": "ignoré : {problem}",
     "unknown cleanup id, or nothing to clean on this machine": "id de nettoyage inconnu, ou rien à nettoyer sur cette machine",
-    "whole distro (/)": "toute la distro (/)",
     "unknown item type": "type d'élément inconnu",
     "update wsldu to the latest GitHub release": "mettre à jour wsldu vers la dernière release GitHub",
     "why: {reason}": "pourquoi : {reason}",
@@ -431,4 +427,7 @@ FR = {
         "{n} marqué(s) · {size}  —  d supprimer les marqués  x effacer les marques  espace marquer/démarquer",
     "space        mark / unmark (multi-selection) · d deletes all marked · x clears":
         "espace       marquer / démarquer (sélection multiple) · d supprime tous les marqués · x efface",
+    "Empty, still on C:": "Vide, mais toujours sur C:",
+    "Give it back to Windows": "Le rendre à Windows",
+    "{name} · ext4.vhdx on {drive}": "{name} · ext4.vhdx sur {drive}",
 }
