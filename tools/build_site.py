@@ -167,7 +167,7 @@ def page(lang):
     feats = "".join(f'<div class="cell"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true">{ICONS[i]}</svg>'
                     f'<h3>{e(h)}</h3><p>{e(p)}</p></div>' for i, (h, p) in enumerate(t["feats"]))
     comps = "".join(f'<div class="cell"><h3>{e(h)}</h3><code>{e(c)}</code><p>{e(p)}</p></div>' for h, c, p in t["comps"])
-    stats = "".join(f'<div class="stat"><b>{e(n)}</b><span>{e(l)}</span></div>' for n, l in t["stats"])
+    stats = "".join(f'<div class="stat"><b>{e(n)}</b><span>{e(label)}</span></div>' for n, label in t["stats"])
     safe = "".join(f"<li>{e(x)}</li>" for x in t["safe"])
     cols = "".join(f'<div><p class="col-h">{e(h)}</p>' + "".join(f'<a href="{e(u)}">{e(n)}</a>' for u, n in links) + "</div>"
                    for h, links in t["cols"])
