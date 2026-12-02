@@ -10,7 +10,7 @@ from .i18n import _
 
 TABS = ["1 Explorer", "2 Big files", "3 Regenerable", "4 Docker", "5 Cleanup", "6 VHDX"]
 HELP = {
-    0: "↑↓ move  →/Enter open  ←/Backspace up  d delete  r rescan  ? help  q quit",
+    0: "↑↓ move  →/Enter open  ←/Backspace up  d delete  r rescan  w web UI  ? help  q quit",
     1: "↑↓ move  Enter go to folder  d delete  ? help  q quit",
     2: "↑↓ move  Enter go to folder  d delete folder  ? help  q quit",
     3: "↑↓ move  d delete item  p prune menu  r refresh  ? help  q quit",
@@ -495,7 +495,7 @@ class App:
             _("← / Backspace   parent folder"),
             _("d            delete the selected item (asks first)"),
             _("r            rescan / refresh"),
-            _("w            hint: `wsldu --web` opens the same tool in your browser"),
+            _("w            open the same tool in your browser"),
             _("q / Esc      quit"),
             "",
             _("Press any key…"),

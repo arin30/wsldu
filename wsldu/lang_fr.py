@@ -10,8 +10,8 @@ FR = {
     "4 Docker": "4 Docker",
     "5 Cleanup": "5 Nettoyage",
     "6 VHDX": "6 VHDX",
-    "↑↓ move  →/Enter open  ←/Backspace up  d delete  r rescan  ? help  q quit":
-        "↑↓ naviguer  →/Entrée ouvrir  ←/Retour remonter  d supprimer  r rescanner  ? aide  q quitter",
+    "↑↓ move  →/Enter open  ←/Backspace up  d delete  r rescan  w web UI  ? help  q quit":
+        "↑↓ naviguer  →/Entrée ouvrir  ←/Retour remonter  d supprimer  r rescanner  w web  ? aide  q quitter",
     "↑↓ move  Enter go to folder  d delete  ? help  q quit":
         "↑↓ naviguer  Entrée aller au dossier  d supprimer  ? aide  q quitter",
     "↑↓ move  Enter go to folder  d delete folder  ? help  q quit":
@@ -29,8 +29,7 @@ FR = {
     "← / Backspace   parent folder": "← / Retour   dossier parent",
     "d            delete the selected item (asks first)": "d            supprimer l'élément sélectionné (avec confirmation)",
     "r            rescan / refresh": "r            rescanner / rafraîchir",
-    "w            hint: `wsldu --web` opens the same tool in your browser":
-        "w            astuce : `wsldu --web` ouvre le même outil dans le navigateur",
+    "w            open the same tool in your browser": "w            ouvrir le même outil dans le navigateur",
     "q / Esc      quit": "q / Échap    quitter",
     "Press any key…": "Appuie sur une touche…",
     "(y/N)": "(o/N)",

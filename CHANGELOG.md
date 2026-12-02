@@ -3,6 +3,10 @@
 All notable changes to wsldu. Versions follow [semver](https://semver.org); every version bump
 merged into `main` is released automatically (see `.github/workflows/release.yml`).
 
+## [1.0.1] - 2026-12-02
+
+- Terminal UI: `w` opens the web UI on the same folder; quit it (button or Ctrl+C) to come back.
+
 ## [1.0.0] - 2026-12-02
 
 First public release.
