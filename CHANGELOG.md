@@ -3,6 +3,11 @@
 All notable changes to wsldu. Versions follow [semver](https://semver.org); every version bump
 merged into `main` is released automatically (see `.github/workflows/release.yml`).
 
+## [1.3.1] - 2026-12-02
+
+- Fixed: `wsldu --web` (and the `w` key) opened a Windows File Explorer window instead of the browser.
+  The URL now goes to the default browser; `--no-browser` still opens nothing.
+
 ## [1.3.0] - 2026-12-02
 
 - **Translations are JSON files**: `wsldu/locales/<code>.json`, keys are the English texts. Anyone

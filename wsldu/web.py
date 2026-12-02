@@ -360,9 +360,13 @@ def _free_port(host, port):
 def open_browser(url):
     if core.has("wslview"):
         return subprocess.Popen(["wslview", url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    exe = core.win_exe("explorer.exe")
-    if exe and core.is_wsl():
-        return subprocess.Popen([exe, url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, cwd="/")
+    if core.is_wsl():
+        # Not explorer.exe: given a URL with a query string (?t=token), it opens a File Explorer window instead.
+        exe = core.win_exe("rundll32.exe")
+        if exe:
+            return subprocess.Popen([exe, "url.dll,FileProtocolHandler", url],
+                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, cwd="/")
+        return None                           # the URL is printed in the terminal
     return webbrowser.open(url)
 
 

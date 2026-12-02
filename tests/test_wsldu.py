@@ -193,6 +193,17 @@ class WebTest(unittest.TestCase):
         with urllib.request.urlopen(req, timeout=10) as r:
             return json.loads(r.read())
 
+    def test_open_browser_never_uses_file_explorer(self):
+        from unittest import mock
+        from wsldu import web
+        url = "http://localhost:8765/?t=abc"
+        with mock.patch.object(web.core, "has", return_value=False), \
+                mock.patch.object(web.core, "is_wsl", return_value=True), \
+                mock.patch.object(web.core, "win_exe", side_effect=lambda n: "/win/" + n), \
+                mock.patch.object(web.subprocess, "Popen") as popen:
+            web.open_browser(url)
+        self.assertEqual(popen.call_args[0][0], ["/win/rundll32.exe", "url.dll,FileProtocolHandler", url])
+
     def test_requires_token(self):
         with self.assertRaises(urllib.error.HTTPError) as ctx:
             self.call("/api/state", token=False)
