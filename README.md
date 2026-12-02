@@ -6,6 +6,14 @@
 
 Terminal UI · local web UI · Docker aware · one-click VHDX compaction · AI-agent ready · zero dependencies
 
+[![PyPI](https://img.shields.io/pypi/v/wsldu?color=0f7b6c)](https://pypi.org/project/wsldu/)
+[![PyPI downloads](https://img.shields.io/pypi/dm/wsldu?label=pypi%20downloads)](https://pypistats.org/packages/wsldu)
+[![Total PyPI downloads](https://img.shields.io/pepy/dt/wsldu?label=total%20pypi)](https://pepy.tech/projects/wsldu)
+[![Release downloads](https://img.shields.io/github/downloads/koffijoel/wsldu/total?label=release%20downloads)](https://github.com/koffijoel/wsldu/releases)
+[![Python](https://img.shields.io/pypi/pyversions/wsldu)](https://pypi.org/project/wsldu/)
+[![Tests](https://github.com/koffijoel/wsldu/actions/workflows/release.yml/badge.svg)](https://github.com/koffijoel/wsldu/actions/workflows/release.yml)
+[![License: MIT](https://img.shields.io/github/license/koffijoel/wsldu)](LICENSE)
+
 [Website](https://koffijoel.github.io/wsldu/) · [Install](#install) · [Usage](#usage) · [Compaction](#giving-the-space-back-to-windows) · [AI mode](#ai-mode-the-agent-proposes-you-decide) · [Support](https://www.patreon.com/koffijoel) · [Français](README.fr.md)
 
 <img src="docs/img/en-disks.png" alt="wsldu web UI: virtual disks tab" width="860">

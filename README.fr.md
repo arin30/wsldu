@@ -6,6 +6,14 @@
 
 Interface terminal · interface web locale · Docker · compactage du VHDX en un clic · compatible agents IA · zéro dépendance
 
+[![PyPI](https://img.shields.io/pypi/v/wsldu?color=0f7b6c)](https://pypi.org/project/wsldu/)
+[![PyPI downloads](https://img.shields.io/pypi/dm/wsldu?label=t%C3%A9l%C3%A9chargements%20pypi)](https://pypistats.org/packages/wsldu)
+[![Total PyPI downloads](https://img.shields.io/pepy/dt/wsldu?label=total%20pypi)](https://pepy.tech/projects/wsldu)
+[![Release downloads](https://img.shields.io/github/downloads/koffijoel/wsldu/total?label=t%C3%A9l%C3%A9chargements%20releases)](https://github.com/koffijoel/wsldu/releases)
+[![Python](https://img.shields.io/pypi/pyversions/wsldu)](https://pypi.org/project/wsldu/)
+[![Tests](https://github.com/koffijoel/wsldu/actions/workflows/release.yml/badge.svg)](https://github.com/koffijoel/wsldu/actions/workflows/release.yml)
+[![License: MIT](https://img.shields.io/github/license/koffijoel/wsldu)](LICENSE)
+
 [Site](https://koffijoel.github.io/wsldu/fr/) · [Installation](#installation) · [Utilisation](#utilisation) · [Compactage](#rendre-lespace-à-windows) · [Mode IA](#mode-ia--lagent-propose-tu-décides) · [Soutenir](https://www.patreon.com/koffijoel) · [English](README.md)
 
 <img src="docs/img/fr-disks.png" alt="Interface web de wsldu : onglet disques virtuels" width="860">
