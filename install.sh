@@ -9,6 +9,11 @@ URL="https://github.com/$REPO/releases/latest/download"
 command -v python3 >/dev/null 2>&1 || { echo "wsldu needs python3: sudo apt install python3" >&2; exit 1; }
 fetch() { if command -v curl >/dev/null 2>&1; then curl -fsSL "$1" -o "$2"; else wget -qO "$2" "$1"; fi; }
 
+# Ask the API for the exact tag: the releases/latest/download redirect can lag behind a new release.
+tag=$(fetch "https://api.github.com/repos/$REPO/releases/latest" - 2>/dev/null \
+  | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n 1) || tag=""
+[ -n "$tag" ] && URL="https://github.com/$REPO/releases/download/$tag"
+
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 echo "Downloading wsldu from github.com/$REPO ..."
